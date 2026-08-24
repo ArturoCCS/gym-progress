@@ -10,7 +10,7 @@ import RoutineEditor from './components/RoutineEditor';
 import ProgressView from './components/ProgressView';
 import HistoryView from './components/HistoryView';
 
-const APP_PASSWORD = import.meta.env.VITE_APP_PASSWORD || '';
+const APP_PASSWORD = import.meta.env.CF_APP_PASSWORD || '';
 
 export default function App() {
   const [unlocked, setUnlocked] = useState(false);
