@@ -80,11 +80,15 @@ function AuthenticatedApp({ account, onLogout }) {
       const ss = await loadKey(K.sessions, []);
       const aw = await loadKey(K.activeWorkout, null);
       const st = await loadKey(K.settings, DEFAULT_SETTINGS);
-      const finalEx = ex && ex.length ? ex : DEFAULT_EXERCISES;
-      const finalRt = rt && rt.length ? rt : DEFAULT_ROUTINES;
+      // Importante: `null` significa "todavía no existe nada guardado" (cuenta
+      // nueva) y ahí sí sembramos los datos por defecto. Un array vacío `[]`
+      // significa "el usuario borró todo a propósito" — eso se respeta y NO
+      // se vuelve a rellenar con las plantillas por defecto en cada recarga.
+      const finalEx = ex === null ? DEFAULT_EXERCISES : ex;
+      const finalRt = rt === null ? DEFAULT_ROUTINES : rt;
 
-      if (!ex) await saveKey(K.exercises, finalEx);
-      if (!rt) await saveKey(K.routines, finalRt);
+      if (ex === null) await saveKey(K.exercises, finalEx);
+      if (rt === null) await saveKey(K.routines, finalRt);
 
       setExercises(finalEx); setRoutines(finalRt); setSessions(ss); setActiveWorkout(aw);
       setSettings({ ...DEFAULT_SETTINGS, ...st });
@@ -151,8 +155,11 @@ function AuthenticatedApp({ account, onLogout }) {
   }
 
   function handleImportBackup({ exercises: bx, routines: br, sessions: bs }) {
-    persistExercises(bx.length ? bx : DEFAULT_EXERCISES);
-    persistRoutines(br.length ? br : DEFAULT_ROUTINES);
+    // `bx`/`br` ya vienen validados como arrays (ver parseAndValidateBackup) —
+    // si el backup dice que no tenías ejercicios o rutinas, eso es lo que
+    // había en ese momento y se respeta tal cual, sin rellenar con plantillas.
+    persistExercises(bx);
+    persistRoutines(br);
     persistSessions(bs);
     persistActiveWorkout(null);
     setView('tabs'); setTab('profile');
