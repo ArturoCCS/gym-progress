@@ -1,10 +1,16 @@
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
+// Namespacea cada clave de almacenamiento por usuario, para que varias
+// cuentas puedan convivir en el mismo navegador sin mezclar sus datos.
+export function userKey(userId, name) {
+  return `sobrecarga:u:${userId}:${name}`;
+}
+
 export async function loadKey(key, fallback) {
   try {
     const val = localStorage.getItem(key);
     return val ? JSON.parse(val) : fallback;
-  } catch (e) { return fallback; }
+  } catch { return fallback; }
 }
 
 export async function saveKey(key, value) {
@@ -31,8 +37,12 @@ export function fmtClock(seconds) {
 const GROUP_COLOR = { 'Pecho': 'red', 'Espalda': 'blue', 'Piernas': 'yellow', 'Hombro': 'green', 'Brazos': 'purple', 'Core': 'cyan', 'Otros': 'blue' };
 export function colorForGroup(group) { return GROUP_COLOR[group] || 'blue'; }
 export const MUSCLE_GROUPS = ['Pecho', 'Espalda', 'Piernas', 'Hombro', 'Brazos', 'Core', 'Otros'];
-export function emptySet(n) { return { setNumber: n, weight: '', reps: '', completed: false }; }
+export function emptySet(n, type = 'normal') {
+  return { setNumber: n, weight: '', reps: '', completed: false, type, rpe: null, rir: null };
+}
 
+// Las series de calentamiento no cuentan para PRs, volumen ni las gráficas de
+// progreso: no reflejan tu capacidad real y distorsionarían el histórico.
 export function buildProgressIndex(sessions) {
   const sorted = [...sessions].sort((a, b) => new Date(a.date) - new Date(b.date));
   const index = {};
@@ -40,7 +50,7 @@ export function buildProgressIndex(sessions) {
 
   for (const session of sorted) {
     for (const ex of session.exercises) {
-      const completed = ex.sets.filter(s => s.completed && s.weight && s.reps);
+      const completed = ex.sets.filter(s => s.completed && s.weight && s.reps && s.type !== 'warmup');
       if (!completed.length) continue;
       if (!index[ex.exerciseId]) index[ex.exerciseId] = { bestWeight: 0, best1RM: 0, lastDate: null, lastSets: [], history: [] };
       const bucket = index[ex.exerciseId];

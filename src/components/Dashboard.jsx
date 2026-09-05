@@ -1,16 +1,51 @@
-import React, { useState } from 'react';
-import { Dumbbell, Play, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Dumbbell, Play, Plus, Trash2, Sparkles, TrendingUp, Moon, ShieldAlert, Repeat, HelpCircle } from 'lucide-react';
+import { getRecommendations } from '../utils/recommendations';
 
-export default function Dashboard({ routines, onStart, onFreestyle, onEditRoutine, onNewRoutine, onDeleteRoutine }) {
+const REC_ICON = { increase_weight: TrendingUp, deload: Moon, caution: ShieldAlert, switch_exercise: Repeat, rest: Moon, consistency: Sparkles };
+
+export default function Dashboard({ routines, sessions, exercises, exerciseById, progressIndex, onStart, onFreestyle, onEditRoutine, onNewRoutine, onDeleteRoutine, onOpenHelp }) {
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const recommendations = useMemo(
+    () => getRecommendations({ exercises, sessions, progressIndex, exerciseById }),
+    [exercises, sessions, progressIndex, exerciseById]
+  );
 
   return (
     <div className="gpa-page">
       <header className="gpa-header">
         <div className="gpa-brand"><Dumbbell size={22} /><span>SOBRECARGA</span></div>
+        <button className="gpa-icon-btn faint" onClick={onOpenHelp} aria-label="Guía rápida"><HelpCircle size={20} /></button>
       </header>
 
-      <div style={{ padding: '16px' }}>
+      {recommendations.length > 0 && (
+        <div style={{ padding: '0 16px 16px' }}>
+          <div className="gpa-section-head" style={{ padding: '0 0 8px' }}>
+            <h2><Sparkles size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Sugerencias para ti</h2>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {recommendations.map(rec => {
+              const Icon = REC_ICON[rec.type] || Sparkles;
+              return (
+                <div key={rec.id} className="gpa-routine-card" style={{ alignItems: 'flex-start', gap: 10 }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(59,130,246,0.12)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon size={16} />
+                  </div>
+                  <div>
+                    <div className="gpa-routine-name" style={{ fontSize: 13.5 }}>{rec.title}</div>
+                    <div className="gpa-routine-sub" style={{ lineHeight: 1.4 }}>{rec.message}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p style={{ color: 'var(--text-dim)', fontSize: 11, marginTop: 8 }}>
+            Sugerencias automáticas basadas en tu historial reciente (RPE/RIR, cómo te sentiste y tu progreso). No sustituyen el consejo de un entrenador.
+          </p>
+        </div>
+      )}
+
+      <div style={{ padding: '0 16px 16px' }}>
         <button className="gpa-btn gpa-btn-primary gpa-btn-lg" style={{ width: '100%', margin: 0 }} onClick={onFreestyle}>
           <Play size={20} fill="currentColor" /> Iniciar Entrenamiento Libre
         </button>

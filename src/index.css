@@ -113,3 +113,67 @@ button { cursor: pointer; transition: 0.15s; font-family: inherit; }
 .mini-plate.green { background: var(--plate-green); }
 .mini-plate.purple { background: var(--plate-purple); }
 .mini-plate.cyan { background: var(--plate-cyan); }
+
+/* --- Scroll horizontal "premium": sin barra nativa, con fundido en los
+   bordes que solo aparece si de verdad hay más contenido hacia ese lado.
+   Se usa vía el componente <HScroll>, nunca overflow-x directo. --- */
+.gpa-hscroll-wrap { position: relative; }
+.gpa-hscroll {
+  display: flex;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.gpa-hscroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.gpa-hscroll > * { scroll-snap-align: start; }
+.gpa-hscroll-fade {
+  position: absolute; top: 0; bottom: 0; width: 30px;
+  pointer-events: none; opacity: 0; transition: opacity 0.2s ease; z-index: 2;
+}
+.gpa-hscroll-fade.show { opacity: 1; }
+.gpa-hscroll-fade.left { left: 0; background: linear-gradient(to right, var(--fade-bg, var(--bg)), transparent); }
+.gpa-hscroll-fade.right { right: 0; background: linear-gradient(to left, var(--fade-bg, var(--bg)), transparent); }
+
+/* --- Retroalimentación táctil sutil al presionar --- */
+.gpa-btn, .gpa-icon-btn, .gpa-checkbox, .gpa-chip { transition: transform 0.12s ease, background 0.15s, border-color 0.15s, opacity 0.15s, box-shadow 0.15s; }
+.gpa-btn:active:not(:disabled), .gpa-icon-btn:active, .gpa-checkbox:active, .gpa-chip:active { transform: scale(0.95); }
+
+/* --- Chip genérico (RPE/RIR, navegador de ejercicios, tipos de serie) --- */
+.gpa-chip {
+  flex-shrink: 0; display: flex; align-items: center; gap: 5px;
+  padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  white-space: nowrap; cursor: pointer;
+}
+.gpa-chip.active {
+  border-color: var(--accent-blue); background: var(--accent-blue); color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.35);
+}
+
+/* --- Hoja inferior compartida (info de RPE/RIR, tipos de serie, etc.) --- */
+.gpa-sheet-overlay {
+  position: fixed; inset: 0; background: rgba(8, 9, 12, 0.66); backdrop-filter: blur(2px);
+  z-index: 100; display: flex; align-items: flex-end; justify-content: center;
+  animation: gpa-fade-in 0.15s ease;
+}
+.gpa-sheet {
+  background: var(--card-bg); border: 1px solid var(--border); border-bottom: none;
+  border-radius: 20px 20px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+  width: 100%; max-width: 480px; max-height: 82vh; overflow-y: auto;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  animation: gpa-sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes gpa-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gpa-sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+.gpa-sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--border); margin: -8px auto 14px; }
+
+/* --- CTA de "listo" cuando un ejercicio queda completado --- */
+.gpa-cta-done {
+  width: 100%; padding: 14px; border-radius: 14px; border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12); color: var(--accent-green);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 700; font-size: 14.5px; cursor: pointer;
+}
+.gpa-cta-done:hover { background: rgba(16, 185, 129, 0.18); }
