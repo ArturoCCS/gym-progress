@@ -17,7 +17,7 @@ export default function WeekStrip({ sessions, routines, settings }) {
   });
   const day = week.find(d => d.date.getDay() === picked);
   return (
-    <div className="gpa-routine-card" style={{ display: 'block', margin: '12px 16px' }}>
+    <div className="gpa-routine-card gpa-week-card" style={{ display: 'block' }}>
       <div className="gpa-routine-sub">Esta semana: {week.reduce((n, d) => n + d.done.length, 0)} de {+settings.daysPerWeek || 3}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, margin: '8px 0' }}>
         {week.map(({ date, done, planned }) => (

@@ -3,7 +3,7 @@ import RepsVisual from './RepsVisual';
 export default function TipCard({ tip, onAnswer }) {
   if (!tip) return null;
   return (
-    <div className="gpa-routine-card" style={{ display: 'block', margin: '0 16px 16px' }}>
+    <div className="gpa-routine-card gpa-tip-card" style={{ display: 'block' }}>
       <div className="gpa-routine-sub">NUEVO PARA TI · opcional</div>
       <div className="gpa-routine-name">{tip.title}</div>
       <div style={{ fontSize: 13 }}>{tip.text}</div>
