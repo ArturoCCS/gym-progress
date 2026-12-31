@@ -52,6 +52,7 @@ export function Summary({ data, onClose, onProgress }) {
     <div className="gpa-sheet-overlay" role="dialog" aria-modal="true">
       <div className="gpa-sheet" style={{ ...box, maxHeight: '85vh', overflowY: 'auto' }}>
         <h2 style={{ marginTop: 0 }}>Entrenamiento guardado</h2>
+        {data.routineChanged && <p className="gpa-routine-sub">Los cambios hechos a la rutina durante esta sesión solo aplicaron hoy; tu plan guardado no se modificó.</p>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           {data.items.map(([value, label]) => <div key={label} className="gpa-routine-card" style={{ display: 'block', padding: 8 }}><b style={{ fontSize: 20 }}>{value}</b><div className="gpa-routine-sub">{label}</div></div>)}
         </div>

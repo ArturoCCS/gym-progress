@@ -37,7 +37,6 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
 
   const unit = settings.weightUnit;
   const askedFeelingFor = useRef(new Set());
-  const finishLock = useRef(false);
 
   useEffect(() => {
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - workout.startedAt) / 1000)), 1000);
@@ -144,32 +143,6 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
       return;
     }
     if (targetIndex >= 0 && targetIndex < total) setFocusedIndex(targetIndex);
-  }
-
-  /** Igual que requestNavigate, pero para cuando el botón de CTA del último
-   * ejercicio lleva directo a terminar el entrenamiento en vez de a otro
-   * ejercicio — también merece la oportunidad de anotar cómo se sintió. */
-  async function requestFinish() {
-    if (finishLock.current || pendingNav) return;
-    finishLock.current = true;
-    try {
-      const completedCount = workout.exercises.reduce((count, exercise) => count + exercise.sets.filter(set => set.completed && set.type !== 'warmup').length, 0);
-      const pendingCount = workout.exercises.reduce((count, exercise) => count + exercise.sets.filter(set => !set.completed && set.type !== 'warmup').length, 0);
-      if (!completedCount) {
-        if (await ask({ title: 'No hay series registradas', text: 'Si terminas ahora, este entrenamiento no se guardará en tu historial.', no: 'Seguir entrenando', yes: 'Descartar entrenamiento' })) onDiscard();
-        return;
-      }
-      if (pendingCount && !await ask({ title: '¿Terminar ahora?', text: `Quedan ${pendingCount} serie${pendingCount === 1 ? '' : 's'} sin marcar. Solo se guardarán las series que ya marcaste.`, no: 'Seguir entrenando', yes: 'Terminar y guardar' })) return;
-
-      const entry = workout.exercises[focusedIndex];
-      if (entry && hasWorkingSet(entry) && !entry.feeling && !askedFeelingFor.current.has(entry.entryId)) {
-        setPendingNav({ targetIndex: null, entryId: entry.entryId, exerciseName: entry.exerciseName, finish: true });
-        return;
-      }
-      await onFinish(workout);
-    } finally {
-      finishLock.current = false;
-    }
   }
 
   function resolveFeeling(feelingId) {
@@ -280,8 +253,8 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
             <Timer size={14} /> {fmtClock(elapsed)}
           </div>
         </div>
-        <button className={`gpa-btn gpa-btn-primary ${allCompleted ? '' : 'gpa-btn-ghost'}`} style={{ padding: '8px 16px' }} onClick={requestFinish} disabled={!!pendingNav}>
-          Terminar
+        <button className={`gpa-btn gpa-btn-primary ${allCompleted ? '' : 'gpa-btn-ghost'}`} style={{ padding: '8px 16px' }} onClick={() => onFinish(workout)}>
+          Guardar y salir
         </button>
       </header>
 
@@ -482,10 +455,10 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
                 <button
                   className="gpa-cta-done"
                   style={{ marginBottom: 12 }}
-                  onClick={() => isLastExercise ? requestFinish() : requestNavigate(focusedIndex + 1)}
+                  onClick={() => isLastExercise ? onFinish(workout) : requestNavigate(focusedIndex + 1)}
                 >
                   <Check size={18} strokeWidth={3} />
-                  {isLastExercise ? 'Ejercicio terminado — Ir a Terminar entrenamiento' : 'Ejercicio terminado — Siguiente'}
+                  {isLastExercise ? 'Ejercicio listo — Guardar y salir' : 'Ejercicio terminado — Siguiente'}
                 </button>
               )}
             </div>

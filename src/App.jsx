@@ -16,7 +16,6 @@ import { ConfirmHost, Summary } from './components/Modals';
 import TipCard from './components/TipCard';
 import { nextTip } from './utils/tips';
 import { applyTheme } from './utils/theme';
-import { ask } from './utils/ask';
 import { kgToDisplay } from './utils/units';
 import Auth from './components/Auth';
 import Profile from './components/Profile';
@@ -160,7 +159,7 @@ function AuthenticatedApp({ account, onLogout }) {
     setView('workout');
   }
 
-  async function finishWorkout(workoutToFinish = activeWorkout) {
+  function finishWorkout(workoutToFinish = activeWorkout) {
     if (!workoutToFinish || finishingWorkout.current) return;
     finishingWorkout.current = true;
     try {
@@ -169,11 +168,7 @@ function AuthenticatedApp({ account, onLogout }) {
       delete rest.startedAt;
       delete rest.shape;
       const routine = routines.find(r => r.id === workoutToFinish.routineId);
-      if (routine && workoutToFinish.shape && shapeOf(workoutToFinish.exercises) !== workoutToFinish.shape &&
-        await ask({ title: 'Cambiaste la rutina', text: `¿Guardar estos cambios en ${routine.name}?`, no: 'No, solo por hoy', yes: 'Sí, guardar' })) {
-        const targets = Object.fromEntries(workoutToFinish.exercises.map(e => [e.exerciseId, { ...routine.targets?.[e.exerciseId], sets: '', reps: '', warmup: false, plan: e.sets.map((s, j) => ({ type: s.type, reps: routine.targets?.[e.exerciseId]?.plan?.[j]?.reps || s.reps, weight: s.weight })) }]));
-        persistRoutines(routines.map(r => r.id === routine.id ? { ...r, exercises: workoutToFinish.exercises.map(e => e.exerciseId), targets } : r));
-      }
+      const routineChanged = !!routine && !!workoutToFinish.shape && shapeOf(workoutToFinish.exercises) !== workoutToFinish.shape;
       rest.exercises = rest.exercises.map(e => ({ ...e, sets: e.sets.filter(s => s.completed) })).filter(e => e.sets.length);
       if (!rest.exercises.length) { discardWorkout(); return; }
       persistSessions([{ ...rest, date: new Date().toISOString(), durationSeconds }, ...sessions]);
@@ -184,6 +179,7 @@ function AuthenticatedApp({ account, onLogout }) {
         items: [[rest.exercises.length, 'ejercicios'], [sets.length, 'series'], [sets.reduce((a, s) => a + (+s.reps || 0), 0), 'reps'],
           [Math.round(kgToDisplay(total, settings.weightUnit)), `${settings.weightUnit} movidos`], [minutes, 'minutos'], [sets.length ? (minutes / sets.length).toFixed(1) : '—', 'min por serie']],
         exercises: rest.exercises, unit: settings.weightUnit,
+        routineChanged,
         records: rest.exercises.filter(e => analytics.index[e.exerciseId] && e.sets.some(s => s.type !== 'warmup' && +s.weight > analytics.index[e.exerciseId].bestWeight)).length,
       });
       persistActiveWorkout(null);
