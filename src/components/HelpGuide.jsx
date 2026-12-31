@@ -62,7 +62,7 @@ function Step({ n, title, children }) {
   return (
     <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
       <span style={{
-        flexShrink: 0, width: 24, height: 24, borderRadius: '50%', background: 'var(--accent-blue)', color: '#fff',
+        flexShrink: 0, width: 24, height: 24, borderRadius: '50%', background: 'var(--accent-blue)', color: 'var(--accent-contrast)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
       }}>
         {n}

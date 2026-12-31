@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useLayoutEffect } from 'react';
 import { House, Check, TrendingUp, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Steps } from './Modals';
 import RepsVisual from './RepsVisual';
@@ -70,7 +70,7 @@ export default function Onboarding({ settings, onDone }) {
   const [step, setStep] = useState('welcome');
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, String(settings[k] ?? v)])));
-  useEffect(() => { applyTheme(values.theme); }, [values.theme]);
+  useLayoutEffect(() => { applyTheme(values.theme); }, [values.theme]);
   const selected = v => Object.entries(v).every(([k, x]) => values[k] === x);
 
   if (step === 'tour') return <div className="gpa"><Steps steps={TOUR} onClose={() => onDone(values)} /></div>;

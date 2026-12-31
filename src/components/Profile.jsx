@@ -53,10 +53,10 @@ export default function Profile({ account, exercises, routines, sessions, settin
 
         <button
           className="gpa-routine-card"
-          style={{ width: '100%', marginBottom: 20, cursor: 'pointer', border: '1px solid var(--accent-blue)', color: 'var(--text)', background: 'rgba(59,130,246,0.08)' }}
+          style={{ width: '100%', marginBottom: 20, cursor: 'pointer', border: '1px solid color-mix(in srgb, var(--accent-blue) 45%, var(--border))', color: 'var(--text)', background: 'color-mix(in srgb, var(--accent-blue) 9%, var(--card-bg))' }}
           onClick={onOpenHelp}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginRight: 12 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'color-mix(in srgb, var(--accent-blue) 16%, var(--card-bg))', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginRight: 12 }}>
             <HelpCircle size={19} />
           </div>
           <div className="gpa-routine-info" style={{ cursor: 'pointer', textAlign: 'left' }}>
@@ -91,7 +91,7 @@ export default function Profile({ account, exercises, routines, sessions, settin
           <div style={{
             marginTop: 12, padding: '10px 12px', borderRadius: 10, fontSize: 13,
             display: 'flex', alignItems: 'flex-start', gap: 8,
-            background: status.type === 'error' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
+            background: status.type === 'error' ? 'color-mix(in srgb, var(--danger) 10%, var(--card-bg))' : 'color-mix(in srgb, var(--accent-green) 10%, var(--card-bg))',
             color: status.type === 'error' ? 'var(--danger)' : 'var(--accent-green)',
           }}>
             {status.type === 'error' && <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: 1 }} />}

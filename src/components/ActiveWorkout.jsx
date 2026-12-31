@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Plus, Check, X, Timer, Info, Trash2, Search, Minus,
+  Plus, Check, X, Timer, Info, Trash2, Search, Minus, Copy, Trophy,
   ChevronUp, ChevronDown, ArrowUpDown, GripVertical,
 } from 'lucide-react';
 import { emptySet, fmtClock, colorForGroup, MUSCLE_GROUPS, uid } from '../utils/helpers';
@@ -236,10 +236,25 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
   const isLastExercise = focusedIndex === total - 1;
 
   const coach = entry ? planFor(entry.exerciseId, sessions, routine?.targets?.[entry.exerciseId], settings) : null;
+  const lastSets = past?.lastSets || [];
+  const canCopyLastPerformance = entry?.sets.some(s => !s.completed && s.type !== 'warmup') && lastSets.length > 0;
+
+  function copyLastPerformance() {
+    if (!canCopyLastPerformance) return;
+    let workingSetIndex = 0;
+    updateEntry(focusedIndex, current => ({
+      ...current,
+      sets: current.sets.map(set => {
+        if (set.completed || set.type === 'warmup') return set;
+        const previous = lastSets[workingSetIndex++];
+        return previous ? { ...set, weight: previous.weight, reps: previous.reps } : set;
+      }),
+    }));
+  }
 
   return (
     <div className="gpa-page gpa-fullscreen">
-      <header className="gpa-header" style={{ padding: '12px 16px' }}>
+      <header className="gpa-header gpa-active-workout-header" style={{ padding: '12px 16px' }}>
         <div>
           <div className="gpa-header-title">{workout.routineName}</div>
           <div style={{ fontSize: 13, color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600, marginTop: 4 }}>
@@ -290,14 +305,14 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
         )}
       </div>
 
-      <div className="gpa-scroll" style={{ paddingBottom: 110 }}>
+      <div className="gpa-scroll gpa-workout-scroll" style={{ paddingBottom: 110 }}>
         {entry && (
-          <div style={{ padding: '16px' }}>
+        <div className="gpa-exercise-workspace" style={{ padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                 <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--accent-blue)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.exerciseName}</h3>
                 {entryDone && (
-                  <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--accent-green)', background: 'rgba(16,185,129,0.12)', padding: '3px 8px', borderRadius: 999 }}>
+                  <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--accent-green)', background: 'color-mix(in srgb, var(--accent-green) 12%, var(--card-bg))', padding: '3px 8px', borderRadius: 999 }}>
                     <Check size={11} strokeWidth={3} /> Listo
                   </span>
                 )}
@@ -323,20 +338,28 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
               )}
             </div>
 
+            {lastSets.length > 0 && (
+              <div className="gpa-previous-performance">
+                <div className="gpa-previous-copy">
+                  <Info size={16} />
+                  <div>
+                    <b>La última vez</b>
+                    <span>{lastSets.map(s => `${kgToDisplay(s.weight, unit)} ${unit} × ${s.reps}`).join(' · ')}</span>
+                    {past.bestWeight > 0 && <small>Mejor peso: {kgToDisplay(past.bestWeight, unit)} {unit}</small>}
+                  </div>
+                </div>
+                {canCopyLastPerformance && (
+                  <button className="gpa-btn gpa-btn-ghost gpa-copy-previous" onClick={copyLastPerformance}>
+                    <Copy size={15} /> Copiar series
+                  </button>
+                )}
+              </div>
+            )}
+
             {mode !== 'lista' ? (
               <LogModes mode={mode} entry={entry} unit={unit} effortMethod={settings.effortMethod} step={settings.step} onPatch={patchSets}
                 onAdd={() => handleAddSet(focusedIndex)} onRemove={j => handleRemoveSet(focusedIndex, j)} />
             ) : (<>
-            {past && past.lastSets && past.lastSets.length > 0 && (
-              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg)', padding: '8px 12px', borderRadius: 8 }}>
-                <Info size={14} style={{ flexShrink: 0 }} />
-                <span>
-                  Última vez: {past.lastSets.map(s => `${kgToDisplay(s.weight, unit)}${unit}×${s.reps}`).join(', ')}
-                  {past.bestWeight > 0 && <> · Mejor: {kgToDisplay(past.bestWeight, unit)}{unit}</>}
-                </span>
-              </div>
-            )}
-
             <div style={{ display: 'grid', gridTemplateColumns: '52px 1fr 1fr 40px', gap: 8, alignItems: 'center', padding: '0 10px', marginBottom: 6 }}>
               <button
                 onClick={() => setShowSetTypeInfo(true)}
@@ -355,12 +378,16 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
               return (
                 <div
                   key={setIdx}
+                  className="gpa-workout-set"
                   style={{
                     marginBottom: 10, padding: 10, borderRadius: 12,
                     border: `1px solid ${set.completed ? 'var(--accent-green)' : 'var(--border)'}`,
-                    background: set.type === 'warmup' ? 'rgba(6,182,212,0.06)' : 'transparent',
+                    background: set.type === 'warmup' ? 'color-mix(in srgb, var(--plate-cyan) 8%, var(--card-bg))' : 'var(--card-bg)',
                   }}
                 >
+                  {set.type !== 'warmup' && +set.weight > past?.bestWeight && (
+                    <div className="gpa-set-record"><Trophy size={13} /> Nuevo peso máximo</div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: '52px 1fr 1fr 40px', gap: 8, alignItems: 'center' }}>
                     <select
                       value={set.type}
@@ -402,7 +429,7 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
                       style={{ margin: '0 auto', width: 28, height: 28, borderRadius: 8, border: `2px solid ${set.completed ? 'var(--accent-green)' : 'var(--border)'}`, backgroundColor: set.completed ? 'var(--accent-green)' : 'transparent' }}
                       onClick={() => handleToggleComplete(focusedIndex, setIdx)}
                     >
-                      {set.completed && <Check size={16} strokeWidth={3} color="white" />}
+                      {set.completed && <Check size={16} strokeWidth={3} color="var(--accent-contrast)" />}
                     </button>
                   </div>
 

@@ -7,17 +7,17 @@ import Tutorial from './Tutorial';
 import AskCoach from './AskCoach';
 
 const Chips = ({ options, value, onPick }) => (
-  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-    {options.map(([id, label]) => <button key={id} className={`gpa-chip ${value === id ? 'active' : ''}`} onClick={() => onPick(id)}>{label}</button>)}
+  <div className="gpa-view-tabs">
+    {options.map(([id, label]) => <button key={id} className={`gpa-chip ${value === id ? 'active' : ''}`} aria-pressed={value === id} onClick={() => onPick(id)}>{label}</button>)}
   </div>
 );
 const Card = ({ title, children }) => (
-  <div className="gpa-routine-card" style={{ display: 'block', marginBottom: 12 }}>
+  <div className="gpa-routine-card gpa-progress-card" style={{ display: 'block', marginBottom: 12 }}>
     {title && <div className="gpa-routine-name" style={{ marginBottom: 8 }}>{title}</div>}{children}
   </div>
 );
 const Chart = ({ Type, data, children }) => (
-  <div style={{ height: 180 }}>
+  <div className="gpa-chart-shell">
     <ResponsiveContainer>
       <Type data={data}>
         <XAxis dataKey="label" fontSize={11} stroke="var(--text-dim)" />
@@ -94,7 +94,7 @@ export default function ProgressView({ exercises, exerciseById, progressIndex, s
         <div className="gpa-brand"><TrendingUp size={22} /><span>PROGRESO</span></div>
         <Tutorial id="progreso" />
       </header>
-      <div style={{ padding: 16 }}>
+      <div className="gpa-progress-content" style={{ padding: 16 }}>
         <Chips options={[['resumen', 'Resumen'], ['musculos', 'Músculos'], ['ejercicios', 'Ejercicios'], ['cuerpo', 'Cuerpo']]} value={tab} onPick={setTab} />
 
         {tab === 'resumen' && (
@@ -104,10 +104,10 @@ export default function ProgressView({ exercises, exerciseById, progressIndex, s
               <div className="gpa-routine-sub">Racha cumpliendo tu meta: {streak} {streak === 1 ? 'semana' : 'semanas'}</div>
             </Card>
             <Chips options={[['week', 'Por semana'], ['month', 'Por mes']]} value={period} onPick={setPeriod} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12, textAlign: 'center' }}>
+            <div className="gpa-progress-metrics">
               {[['entrenos', 'Entrenos'], ['series', 'Series'], ['kg', `${unit} movidos`]].map(([k, label]) => (
-                <button key={k} className="gpa-routine-card" aria-pressed={metric === k} onClick={() => setMetric(k)}
-                  style={{ display: 'block', color: 'var(--text)', borderColor: metric === k ? 'var(--accent-blue)' : undefined }}>
+                <button key={k} className="gpa-routine-card gpa-metric-card" aria-pressed={metric === k} onClick={() => setMetric(k)}
+                  style={{ borderColor: metric === k ? 'var(--accent-blue)' : undefined }}>
                   <div className="gpa-routine-sub">{label}</div><b style={{ fontSize: 22 }}>{now[k]}</b>
                   <div className="gpa-routine-sub">antes {before[k]}</div>
                 </button>

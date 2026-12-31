@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dumbbell, Lock, User, KeyRound } from 'lucide-react';
+import { Dumbbell, Lock, User, KeyRound, TrendingUp, BarChart3 } from 'lucide-react';
 import { registerAccount, loginAccount, INVITE_CODE } from '../utils/auth';
 import { SERVER } from '../utils/api';
 
@@ -36,58 +36,81 @@ export default function Auth({ onAuthenticated }) {
   }
 
   return (
-    <div className="gpa-page" style={{ justifyContent: 'center', alignItems: 'center', padding: '24px', minHeight: '100vh' }}>
-      <div style={{ background: 'var(--card-bg)', padding: '28px 24px', borderRadius: '16px', border: '1px solid var(--border)', width: '100%', maxWidth: '340px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '20px' }}>
-          <div style={{ background: 'rgba(59, 130, 246, 0.1)', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px', color: 'var(--accent-blue)' }}>
-            <Dumbbell size={26} />
-          </div>
-          <h2 style={{ margin: '0 0 4px', fontSize: '19px' }}>SOBRECARGA</h2>
-          <p style={{ color: 'var(--text-dim)', fontSize: '13px', margin: 0, textAlign: 'center' }}>
+    <div className="gpa-auth-shell">
+      <aside className="gpa-auth-story">
+        <div className="gpa-auth-brand"><span><Dumbbell size={20} /></span><b>SOBRECARGA</b></div>
+        <div className="gpa-auth-message">
+          <span className="gpa-eyebrow">TU ESFUERZO, CON DIRECCIÓN</span>
+          <h1>Entrena con intención. Mide lo que importa.</h1>
+          <p>Registra tus series, reconoce tus avances y construye una rutina que puedas sostener.</p>
+        </div>
+        <div className="gpa-auth-highlights">
+          <div><TrendingUp size={17} /><span>Progresión clara, sesión a sesión</span></div>
+          <div><BarChart3 size={17} /><span>Tu historial siempre a mano</span></div>
+        </div>
+      </aside>
+      <section className="gpa-auth-card">
+        <div className="gpa-auth-mobile-brand"><Dumbbell size={20} /><span>SOBRECARGA</span></div>
+        <div className="gpa-auth-heading">
+          <span className="gpa-eyebrow">{mode === 'login' ? 'QUÉ BUENO VERTE DE NUEVO' : 'EMPIEZA A SEGUIR TU PROGRESO'}</span>
+          <h2>{mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta'}</h2>
+          <p>
             {mode === 'login' ? 'Inicia sesión para ver tus entrenamientos.' : 'Crea tu cuenta de prueba.'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="gpa-search" style={{ marginBottom: 12 }}>
+          <label className="gpa-auth-field">
+            <span>Usuario</span>
+            <div className="gpa-search" style={{ marginBottom: 12 }}>
             <User size={16} />
-            <input placeholder="Usuario" value={username} onChange={e => setUsername(e.target.value)} autoCapitalize="none" autoFocus />
-          </div>
-          <div className="gpa-search" style={{ marginBottom: mode === 'register' ? 12 : 0 }}>
+            <input autoComplete="username" placeholder="Tu usuario" value={username} onChange={e => setUsername(e.target.value)} autoCapitalize="none" autoFocus />
+            </div>
+          </label>
+          <label className="gpa-auth-field">
+            <span>Contraseña</span>
+            <div className="gpa-search" style={{ marginBottom: mode === 'register' ? 12 : 0 }}>
             <Lock size={16} />
-            <input type="password" placeholder="Contraseña" value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
+            <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="Tu contraseña" value={password} onChange={e => setPassword(e.target.value)} />
+            </div>
+          </label>
 
           {mode === 'register' && (
             <>
-              <div className="gpa-search" style={{ marginBottom: 12 }}>
-                <Lock size={16} />
-                <input type="password" placeholder="Confirmar contraseña" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-              </div>
-              {(SERVER || INVITE_CODE) && (
+              <label className="gpa-auth-field">
+                <span>Confirmar contraseña</span>
                 <div className="gpa-search" style={{ marginBottom: 12 }}>
+                <Lock size={16} />
+                <input type="password" autoComplete="new-password" placeholder="Repite tu contraseña" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                </div>
+              </label>
+              {(SERVER || INVITE_CODE) && (
+                <label className="gpa-auth-field">
+                  <span>Código de invitación</span>
+                  <div className="gpa-search" style={{ marginBottom: 12 }}>
                   <KeyRound size={16} />
                   <input placeholder={SERVER ? 'Código de invitación (si te dieron uno)' : 'Código de invitación'} value={inviteCode} onChange={e => setInviteCode(e.target.value)} />
-                </div>
+                  </div>
+                </label>
               )}
             </>
           )}
 
-          {error && <div style={{ color: 'var(--danger)', fontSize: '12px', marginBottom: '12px', marginTop: mode === 'login' ? 12 : 0 }}>{error}</div>}
+          {error && <div className="gpa-auth-error" role="alert">{error}</div>}
 
-          <button type="submit" className="gpa-btn gpa-btn-primary" style={{ width: '100%', marginTop: 4 }} disabled={busy}>
-            {busy ? 'Un momento…' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}
+          <button type="submit" className="gpa-btn gpa-btn-primary gpa-auth-submit" disabled={busy}>
+            {busy ? 'Un momento…' : mode === 'login' ? 'Entrar a mi cuenta' : 'Crear cuenta'}
           </button>
         </form>
 
-        <div style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px', color: 'var(--text-dim)' }}>
+        <div className="gpa-auth-switch">
           {mode === 'login' ? (
-            <>¿Aún no tienes cuenta? <button className="gpa-link-btn" style={{ display: 'inline-flex' }} onClick={() => switchMode('register')}>Regístrate</button></>
+            <>¿Aún no tienes cuenta? <button className="gpa-link-btn" onClick={() => switchMode('register')}>Regístrate</button></>
           ) : (
-            <>¿Ya tienes cuenta? <button className="gpa-link-btn" style={{ display: 'inline-flex' }} onClick={() => switchMode('login')}>Inicia sesión</button></>
+            <>¿Ya tienes cuenta? <button className="gpa-link-btn" onClick={() => switchMode('login')}>Inicia sesión</button></>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

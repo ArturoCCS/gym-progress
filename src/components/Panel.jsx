@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import { KINDS } from '../utils/plans';
 import { MUSCLE_GROUPS } from '../utils/helpers';
@@ -8,7 +8,7 @@ import AdminStats from './AdminStats';
 import './panel.css';
 
 const ICONS = { Resumen: LayoutDashboard, Gyms: Building2, Planes: Layers, Ejercicios: Dumbbell, Usuarios: Users, Personas: Users, Ajustes: Settings };
-const GROUPS = { Resumen: 'Principal', Gyms: 'Gestión', Personas: 'Gestión', Ajustes: 'Sistema' };
+const GROUPS = { Resumen: 'Principal', Gyms: 'Gestión', Planes: 'Gestión', Ejercicios: 'Catálogo', Usuarios: 'Accesos', Personas: 'Gestión', Ajustes: 'Sistema' };
 
 const ROLES = { owner: 'Dueño', reception: 'Recepción', trainer: 'Entrenador', member: 'Socio' };
 const date = v => (v ? v.slice(0, 10) : 'Nunca');
@@ -67,14 +67,29 @@ export default function Panel({ account }) {
   const [theme, setTheme] = useState(() => localStorage.getItem('sobrecarga:panel_theme') || 'light');
   const flip = () => { const t = theme === 'light' ? 'dark' : 'light'; localStorage.setItem('sobrecarga:panel_theme', t); setTheme(t); };
 
+  const fetchWorkspace = useCallback(async () => {
+    const next = await api('org');
+    const workspace = await api('org/g/' + (next.me.admin ? selected : next.gyms[0]?.id));
+    return { info: next, detail: workspace };
+  }, [selected]);
   async function load() {
     try {
-      const next = await api('org');
-      setInfo(next);
-      setDetail(await api('org/g/' + (next.me.admin ? selected : next.gyms[0]?.id)));
+      const next = await fetchWorkspace();
+      setInfo(next.info);
+      setDetail(next.detail);
     } catch (e) { setError(e.message); }
   }
-  useEffect(() => { load(); }, [selected]);
+  useEffect(() => {
+    let current = true;
+    fetchWorkspace()
+      .then(next => {
+        if (!current) return;
+        setInfo(next.info);
+        setDetail(next.detail);
+      })
+      .catch(e => { if (current) setError(e.message); });
+    return () => { current = false; };
+  }, [fetchWorkspace]);
   if (!info) return <div className="pn" data-theme={theme}><main>{error || 'Cargando…'} <a href="/">Volver</a></main></div>;
 
   const { me, gyms, plans, settings, users } = info;
@@ -118,18 +133,48 @@ export default function Panel({ account }) {
 
   return (
     <div className="pn" data-theme={theme}>
-      <nav>
-        <b>Sobrecarga</b>
-        {tabs.map(t => {
-          const Icon = ICONS[t];
-          return [GROUPS[t] && <small key={t + 'g'}>{GROUPS[t]}</small>,
-            <button key={t} aria-current={t === tab} onClick={() => { setTab(t); setSearch(''); setSelected(''); setEditing(false); }}><Icon size={17} />{t}</button>];
-        })}
-        <button onClick={flip}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}{theme === 'light' ? 'Modo oscuro' : 'Modo claro'}</button>
-        <a href="/"><ArrowLeft size={17} />Volver a la app</a>
+      <nav className="pn-sidebar" aria-label="Navegación de administración">
+        <a className="pn-brand" href="/">
+          <span className="pn-brand-mark"><Dumbbell size={20} /></span>
+          <span><b>SOBRECARGA</b><small>Gestión de gimnasios</small></span>
+        </a>
+        <div className="pn-nav-items">
+          {tabs.map((t, i) => {
+            const Icon = ICONS[t];
+            const group = GROUPS[t];
+            const showGroup = group && group !== GROUPS[tabs[i - 1]];
+            return (
+              <div className="pn-nav-entry" key={t}>
+                {showGroup && <small className="pn-nav-group">{group}</small>}
+                <button aria-label={t} aria-current={t === tab} onClick={() => { setTab(t); setSearch(''); setSelected(''); setEditing(false); }}>
+                  <Icon size={18} /><span>{t}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="pn-sidebar-footer">
+          <button className="pn-theme-toggle" aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'} onClick={flip}>
+            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
+            <span>{theme === 'light' ? 'Modo oscuro' : 'Modo claro'}</span>
+          </button>
+          <a className="pn-return-link" href="/" aria-label="Volver a la app"><ArrowLeft size={17} /><span>Volver a la app</span></a>
+        </div>
       </nav>
-      <main>
-        <header><h2>{gym && me.admin ? gym.name : tab}</h2>{['Gyms', 'Ejercicios', 'Usuarios'].includes(tab) && !selected && searchBox}</header>
+      <main className="pn-main">
+        <header className="pn-main-header">
+          <div className="pn-title-wrap">
+            <small className="pn-eyebrow">ESPACIO DE TRABAJO</small>
+            <h2>{gym && me.admin ? gym.name : tab}</h2>
+          </div>
+          <div className="pn-header-actions">
+            {['Gyms', 'Ejercicios', 'Usuarios'].includes(tab) && !selected && searchBox}
+            <div className="pn-user-chip">
+              <span className="pn-avatar">{(account.username || 'U').slice(0, 1).toUpperCase()}</span>
+              <span><b>{account.username}</b><small>{me.admin ? 'Administración' : ROLES[me.role] || 'Equipo'}</small></span>
+            </div>
+          </div>
+        </header>
         {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 
         {tab === 'Resumen' && (

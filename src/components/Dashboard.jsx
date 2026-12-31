@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Dumbbell, Play, Plus, Trash2, Sparkles, TrendingUp, Moon, ShieldAlert, Repeat, HelpCircle } from 'lucide-react';
+import { Play, Plus, Trash2, Sparkles, TrendingUp, Moon, ShieldAlert, Repeat, HelpCircle, Trophy } from 'lucide-react';
 import { ask } from '../utils/ask';
 import { getRecommendations } from '../utils/recommendations';
 import { planFor, todayPlan, days } from '../utils/coach';
@@ -18,11 +18,22 @@ export default function Dashboard({ routines, sessions, exercises, exerciseById,
     () => getRecommendations({ exercises, sessions, progressIndex, exerciseById }),
     [exercises, sessions, progressIndex, exerciseById]
   );
+  const recentRecords = useMemo(() => exercises.flatMap(ex => {
+    const history = progressIndex[ex.id]?.history || [];
+    const latest = history.at(-1);
+    const previousBest = history.slice(0, -1).reduce((best, item) => Math.max(best, item.maxWeight), 0);
+    return latest && latest.maxWeight > previousBest
+      ? [{ id: ex.id, name: ex.name, weight: latest.maxWeight, date: latest.date }]
+      : [];
+  }).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 3), [exercises, progressIndex]);
 
   return (
     <div className="gpa-page gpa-dashboard">
       <header className="gpa-header">
-        <div className="gpa-brand"><Dumbbell size={22} /><span>SOBRECARGA</span></div>
+        <div className="gpa-dashboard-title">
+          <span className="gpa-eyebrow">RESUMEN</span>
+          <h1>Tu entrenamiento</h1>
+        </div>
         <button className="gpa-icon-btn faint" onClick={onOpenHelp} aria-label="Guía rápida"><HelpCircle size={20} /></button>
       </header>
 
@@ -51,7 +62,7 @@ export default function Dashboard({ routines, sessions, exercises, exerciseById,
             <div className="gpa-routine-list">
                 {routines.map(r => (
                   <div className="gpa-routine-card" key={r.id}>
-                    <div className="gpa-routine-info" onClick={() => onEditRoutine(r)}>
+                    <button className="gpa-routine-info gpa-routine-open" onClick={() => onEditRoutine(r)}>
                       <div className="gpa-routine-plates">
                         {r.exercises.slice(0, 4).map((_, i) => <span key={i} className="mini-plate blue" />)}
                       </div>
@@ -59,7 +70,7 @@ export default function Dashboard({ routines, sessions, exercises, exerciseById,
                         <div className="gpa-routine-name">{r.name}</div>
                         <div className="gpa-routine-sub">{r.exercises.length} ejercicios</div>
                       </div>
-                    </div>
+                    </button>
                     <div className="gpa-routine-actions">
                       <button className="gpa-icon-btn" onClick={() => onStart(r)} aria-label="Iniciar rutina">
                         <Play size={18} fill="currentColor" />
@@ -79,6 +90,17 @@ export default function Dashboard({ routines, sessions, exercises, exerciseById,
 
         <aside className="gpa-dashboard-aside">
           {tipCard}
+          {recentRecords.length > 0 && (
+            <section className="gpa-records-card">
+              <div className="gpa-records-heading"><span className="gpa-records-icon"><Trophy size={17} /></span><div><div className="gpa-eyebrow">PROGRESO REAL</div><h2>Marcas recientes</h2></div></div>
+              {recentRecords.map(record => (
+                <div className="gpa-record-row" key={record.id}>
+                  <span>{record.name}<small>{new Date(record.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</small></span>
+                  <b>{kgToDisplay(record.weight, unit)} {unit}</b>
+                </div>
+              ))}
+            </section>
+          )}
           {recommendations.length > 0 && (
             <section className="gpa-recommendations">
                 <div className="gpa-section-head">

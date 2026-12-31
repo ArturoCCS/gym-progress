@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { loadKey, saveKey, buildProgressIndex, uid, emptySet, userKey } from './utils/helpers';
 import { getSession, setSession, clearSession, getAccountById, acceptPrivacy } from './utils/auth';
@@ -30,6 +30,15 @@ import HistoryView from './components/HistoryView';
 import HelpGuide from './components/HelpGuide';
 
 const DEFAULT_SETTINGS = { weightUnit: 'kg', effortMethod: 'none' };
+
+function readStoredSettings(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
 
 function resolveInitialAccount() {
   const userId = getSession();
@@ -86,7 +95,7 @@ function AuthenticatedApp({ account, onLogout }) {
   const [routines, setRoutines] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [activeWorkout, setActiveWorkout] = useState(null);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(() => readStoredSettings(K.settings));
 
   const [offline, setOffline] = useState(false);
   const [tab, setTab] = useState('home');
@@ -94,7 +103,7 @@ function AuthenticatedApp({ account, onLogout }) {
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const [summary, setSummary] = useState(null);
-  useEffect(() => { applyTheme(settings.theme); }, [settings.theme, settings.onboarded]);
+  useLayoutEffect(() => { applyTheme(settings.theme); }, [settings.theme, settings.onboarded]);
 
   useEffect(() => {
     (async () => {

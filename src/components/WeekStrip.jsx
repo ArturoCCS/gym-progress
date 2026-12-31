@@ -22,7 +22,7 @@ export default function WeekStrip({ sessions, routines, settings }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, margin: '8px 0' }}>
         {week.map(({ date, done, planned }) => (
           <button key={date.getDay()} aria-pressed={picked === date.getDay()} onClick={() => setPicked(date.getDay())}
-            style={{ minWidth: 0, padding: '6px 0', borderRadius: 10, color: 'var(--text)', cursor: 'pointer', background: done.length ? 'rgba(16,185,129,.28)' : 'transparent', border: `2px solid ${picked === date.getDay() ? 'var(--accent-blue)' : 'var(--border)'}` }}>
+            style={{ minWidth: 0, padding: '6px 0', borderRadius: 10, color: 'var(--text)', cursor: 'pointer', background: done.length ? 'color-mix(in srgb, var(--accent-green) 18%, var(--card-bg))' : 'transparent', border: `2px solid ${picked === date.getDay() ? 'var(--accent-blue)' : 'var(--border)'}` }}>
             <div style={{ fontSize: 10 }}>{date.toLocaleDateString('es', { weekday: 'short' })}</div>
             <b>{date.getDate()}</b>
             <div style={{ fontSize: 9, overflow: 'hidden', whiteSpace: 'nowrap' }}>{done[0] ? short(done[0].routineName) : planned[0] ? short(planned[0].name) : '—'}</div>
