@@ -1,3 +1,5 @@
+import { SERVER, push } from './api';
+
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 // Namespacea cada clave de almacenamiento por usuario, para que varias
@@ -16,6 +18,7 @@ export async function loadKey(key, fallback) {
 export async function saveKey(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    if (SERVER) push(key);
   } catch (e) { console.error('storage error', key, e); }
 }
 

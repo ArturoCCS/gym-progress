@@ -1,0 +1,16 @@
+services:
+  gym:
+    build: .
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    volumes: ["gym-data:/data"]
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      ADMIN_USER: ${ADMIN_USER:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      REGISTRATION: ${REGISTRATION:-open}
+      INVITE_CODE: ${INVITE_CODE:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+volumes:
+  gym-data:

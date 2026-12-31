@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dumbbell, Lock, User, KeyRound } from 'lucide-react';
 import { registerAccount, loginAccount, INVITE_CODE } from '../utils/auth';
+import { SERVER } from '../utils/api';
 
 export default function Auth({ onAuthenticated }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
@@ -63,10 +64,10 @@ export default function Auth({ onAuthenticated }) {
                 <Lock size={16} />
                 <input type="password" placeholder="Confirmar contraseña" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
               </div>
-              {INVITE_CODE && (
+              {(SERVER || INVITE_CODE) && (
                 <div className="gpa-search" style={{ marginBottom: 12 }}>
                   <KeyRound size={16} />
-                  <input placeholder="Código de invitación" value={inviteCode} onChange={e => setInviteCode(e.target.value)} />
+                  <input placeholder={SERVER ? 'Código de invitación (si te dieron uno)' : 'Código de invitación'} value={inviteCode} onChange={e => setInviteCode(e.target.value)} />
                 </div>
               )}
             </>

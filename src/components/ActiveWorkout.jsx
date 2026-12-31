@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
-  Plus, Check, X, Timer, Info, Trash2, Search, Minus, ChevronLeft, ChevronRight,
+  Plus, Check, X, Timer, Info, Trash2, Search, Minus,
   ChevronUp, ChevronDown, ArrowUpDown, GripVertical,
 } from 'lucide-react';
 import { emptySet, fmtClock, colorForGroup, MUSCLE_GROUPS, uid } from '../utils/helpers';
@@ -9,13 +9,25 @@ import { SET_TYPES, setTypeInfo } from '../utils/setTypes';
 import EffortPicker from './EffortPicker';
 import FeelingPrompt from './FeelingPrompt';
 import SetTypeInfoModal from './SetTypeInfoModal';
+import { ask } from '../utils/ask';
+import { injuryFor } from '../utils/profile';
+import WorkoutBar from './WorkoutBar';
+import ExerciseExtras from './ExerciseExtras';
 import HScroll from './HScroll';
+import LogModes from './LogModes';
+import Tutorial from './Tutorial';
+import { planFor, goalOf } from '../utils/coach';
 
-export default function ActiveWorkout({ workout, exercises, exerciseById, progressIndex, settings, onUpdate, onFinish, onDiscard, onAddCustomExercise }) {
+const restUntil = seconds => ({ endsAt: Date.now() + seconds * 1000, total: seconds });
+
+export default function ActiveWorkout({ workout, exercises, exerciseById, progressIndex, settings, onUpdate, onFinish, onDiscard, onAddCustomExercise, sessions, routine, onUpdateSettings }) {
   const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - workout.startedAt) / 1000));
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [reorderMode, setReorderMode] = useState(false);
   const [showAddEx, setShowAddEx] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [group, setGroup] = useState('');
+  const [rest, setRest] = useState({ endsAt: null, total: 90 });
   const [searchEx, setSearchEx] = useState('');
   const [showNewForm, setShowNewForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -26,10 +38,12 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
   const unit = settings.weightUnit;
   const askedFeelingFor = useRef(new Set());
 
-  useState(() => {
+  useEffect(() => {
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - workout.startedAt) / 1000)), 1000);
     return () => clearInterval(timer);
-  });
+  }, [workout.startedAt]);
+
+  const mode = settings.logMode || 'lista';
 
   const total = workout.exercises.length;
   const clamp = i => Math.max(0, Math.min(total - 1, i));
@@ -38,16 +52,34 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
     return entry.sets.length > 0 && entry.sets.every(s => s.completed);
   }
   function hasWorkingSet(entry) {
-    return entry.sets.some(s => s.completed && s.type !== 'warmup');
+    return settings.effortMethod !== 'none' && entry.sets.some(s => s.completed && s.type !== 'warmup');
+  }
+
+  const linked = j => routine?.targets?.[workout.exercises[j]?.exerciseId]?.superset && workout.exercises[j + 1];
+
+  function startRest(j) {
+    const seconds = +routine?.targets?.[workout.exercises[j]?.exerciseId]?.rest || +settings.rest || goalOf(settings).rest;
+    setRest(restUntil(seconds));
   }
 
   function updateEntry(index, updater) {
-    const nw = { ...workout, exercises: workout.exercises.map((e, i) => i === index ? updater(e) : e) };
-    onUpdate(nw);
+    const next = updater(workout.exercises[index]);
+    const doneCount = e => e.sets.filter(s => s.completed).length;
+    // El descanso arranca solo al marcar una serie; en superserie, al terminar la vuelta.
+    if (doneCount(next) > doneCount(workout.exercises[index]) && !linked(index)) startRest(index);
+    onUpdate({ ...workout, exercises: workout.exercises.map((e, i) => i === index ? next : e) });
+  }
+  const partner = linked(focusedIndex) ? focusedIndex + 1 : focusedIndex > 0 && linked(focusedIndex - 1) ? focusedIndex - 1 : null;
+
+  function patchSets(filter, changes) {
+    // En superserie guiada, sin preguntas de esfuerzo, se pasa solo al otro ejercicio.
+    if (mode === 'guiado' && settings.effortMethod === 'none' && partner !== null && workout.exercises[partner].sets.some(s => !s.completed)
+      && workout.exercises[focusedIndex].sets.some((s, j) => filter(s, j) && changes(s).completed)) setFocusedIndex(partner);
+    updateEntry(focusedIndex, e => ({ ...e, sets: e.sets.map((s, j) => filter(s, j) ? { ...s, ...changes(s) } : s) }));
   }
 
   function handleAddSet(index) {
-    updateEntry(index, e => ({ ...e, sets: [...e.sets, emptySet(e.sets.length + 1)] }));
+    updateEntry(index, e => ({ ...e, sets: [...e.sets, { ...emptySet(e.sets.length + 1), weight: e.sets.at(-1)?.weight ?? '', reps: e.sets.at(-1)?.reps ?? '' }] }));
   }
   function handleRemoveSet(index, setIdx) {
     updateEntry(index, e => ({
@@ -88,18 +120,17 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
     else if (focusedIndex === target) setFocusedIndex(index);
   }
 
-  function handleAddExerciseToWorkout(exId) {
-    const ex = exerciseById[exId];
-    if (!ex) return;
-    const nw = { ...workout, exercises: [...workout.exercises, { entryId: uid(), exerciseId: exId, exerciseName: ex.name, sets: [emptySet(1)], feeling: null }] };
-    onUpdate(nw);
-    setShowAddEx(false); setSearchEx('');
-    setFocusedIndex(nw.exercises.length - 1);
+  function addMany(list) {
+    if (!list.length) return;
+    const added = list.map(ex => ({ entryId: uid(), exerciseId: ex.id, exerciseName: ex.name, feeling: null,
+      sets: planFor(ex.id, sessions, {}, settings).sets.map((s, i) => ({ ...emptySet(i + 1), ...s })) }));
+    onUpdate({ ...workout, exercises: [...workout.exercises, ...added] });
+    setShowAddEx(false); setSearchEx(''); setPicked([]);
+    setFocusedIndex(workout.exercises.length);
   }
   function handleCreateAndAdd() {
     if (!newName.trim()) return;
-    const ne = onAddCustomExercise(newName.trim(), newGroup);
-    handleAddExerciseToWorkout(ne.id);
+    addMany([onAddCustomExercise(newName.trim(), newGroup)]);
     setShowNewForm(false); setNewName('');
   }
 
@@ -145,12 +176,9 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
   }
 
   const allCompleted = workout.exercises.every(e => e.sets.every(s => s.completed));
-  const workingVolume = workout.exercises.reduce((acc, e) =>
-    acc + e.sets.filter(s => s.completed && s.type !== 'warmup').reduce((a, s) => a + (parseFloat(s.weight) || 0) * (parseFloat(s.reps) || 0), 0), 0);
-
   // --- Pantalla: añadir ejercicio ------------------------------------------
   if (showAddEx) {
-    const filtered = exercises.filter(e => e.name.toLowerCase().includes(searchEx.toLowerCase()));
+    const filtered = exercises.filter(e => e.name.toLowerCase().includes(searchEx.toLowerCase()) && (!group || e.muscleGroup === group));
     return (
       <div className="gpa-page gpa-fullscreen">
         <header className="gpa-header">
@@ -163,15 +191,18 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
             <Search size={16} />
             <input placeholder="Buscar ejercicio…" value={searchEx} onChange={e => setSearchEx(e.target.value)} />
           </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0' }}>
+            {['', ...MUSCLE_GROUPS].map(g => <button key={g} className={`gpa-chip ${group === g ? 'active' : ''}`} onClick={() => setGroup(g)}>{g || 'Todos'}</button>)}
+          </div>
           <div className="gpa-exercise-pick-list">
             {filtered.map(ex => (
-              <div key={ex.id} className="gpa-pick-row" onClick={() => handleAddExerciseToWorkout(ex.id)}>
+              <div key={ex.id} className={`gpa-pick-row ${picked.includes(ex.id) ? 'selected' : ''}`} role="checkbox" aria-checked={picked.includes(ex.id)} onClick={() => setPicked(picked.includes(ex.id) ? picked.filter(x => x !== ex.id) : [...picked, ex.id])}>
                 <span className={`mini-plate ${colorForGroup(ex.muscleGroup)}`} />
                 <div className="gpa-pick-info">
                   <div className="gpa-pick-name">{ex.name}</div>
                   <div className="gpa-pick-group">{ex.muscleGroup}</div>
                 </div>
-                <Plus size={18} color="var(--accent-blue)" />
+                <span style={{ color: 'var(--accent-blue)', fontWeight: 800 }}>{picked.includes(ex.id) ? picked.indexOf(ex.id) + 1 : '○'}</span>
               </div>
             ))}
           </div>
@@ -190,6 +221,11 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
             </div>
           )}
         </div>
+        {picked.length > 0 && (
+          <div className="gpa-bottom-bar">
+            <button className="gpa-btn gpa-btn-primary" style={{ width: '100%' }} onClick={() => addMany(picked.map(id => exerciseById[id]).filter(Boolean))}>Añadir {picked.length}</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -198,6 +234,8 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
   const past = entry ? progressIndex[entry.exerciseId] : null;
   const entryDone = entry ? isEntryDone(entry) : false;
   const isLastExercise = focusedIndex === total - 1;
+
+  const coach = entry ? planFor(entry.exerciseId, sessions, routine?.targets?.[entry.exerciseId], settings) : null;
 
   return (
     <div className="gpa-page gpa-fullscreen">
@@ -267,6 +305,28 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
               <button className="gpa-icon-btn faint" style={{ flexShrink: 0 }} onClick={() => handleRemoveExercise(focusedIndex)}><Trash2 size={16} /></button>
             </div>
 
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
+              <Tutorial id="registrar" />
+            </div>
+            <div style={{ marginBottom: 10 }}>
+              {injuryFor(entry.exerciseName, settings) && <div style={{ fontSize: 13, color: 'var(--plate-yellow)' }}>Marcaste molestia en {injuryFor(entry.exerciseName, settings).toLowerCase()}: usa un peso cómodo y para si duele.</div>}
+              {partner !== null && (
+                <button className="gpa-btn gpa-btn-ghost" style={{ width: '100%', margin: '6px 0' }} onClick={() => setFocusedIndex(partner)}>Superserie: ir a {workout.exercises[partner].exerciseName}</button>
+              )}
+              <ExerciseExtras key={entry.entryId} entry={entry} settings={settings} onUpdateSettings={onUpdateSettings} />
+              {routine?.targets?.[entry.exerciseId]?.note && <div className="gpa-routine-sub">Nota: {routine.targets[entry.exerciseId].note}</div>}
+              {!entryDone && <b style={{ fontSize: 13.5 }}>{coach.tip}</b>}
+              {coach.suggest && !injuryFor(entry.exerciseName, settings) && entry.sets.some(s => !s.completed && s.type !== 'warmup' && s.weight < coach.suggest) && (
+                <button className="gpa-btn gpa-btn-primary" style={{ marginTop: 6 }} onClick={() => patchSets(s => !s.completed && s.type !== 'warmup', s => ({ weight: Math.round(((+s.weight || 0) + coach.suggest - coach.top) * 100) / 100 }))}>
+                  Subir a {kgToDisplay(coach.suggest, unit)} {unit}
+                </button>
+              )}
+            </div>
+
+            {mode !== 'lista' ? (
+              <LogModes mode={mode} entry={entry} unit={unit} effortMethod={settings.effortMethod} step={settings.step} onPatch={patchSets}
+                onAdd={() => handleAddSet(focusedIndex)} onRemove={j => handleRemoveSet(focusedIndex, j)} />
+            ) : (<>
             {past && past.lastSets && past.lastSets.length > 0 && (
               <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg)', padding: '8px 12px', borderRadius: 8 }}>
                 <Info size={14} style={{ flexShrink: 0 }} />
@@ -369,6 +429,8 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
               )}
             </div>
 
+            </>)}
+
             <div style={{ marginTop: 20 }}>
               {entryDone && (
                 <button
@@ -380,16 +442,6 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
                   {isLastExercise ? 'Ejercicio terminado — Ir a Terminar entrenamiento' : 'Ejercicio terminado — Siguiente'}
                 </button>
               )}
-              <div className="gpa-row-gap">
-                <button className="gpa-btn gpa-btn-ghost" style={{ flex: 1 }} disabled={focusedIndex === 0} onClick={() => requestNavigate(focusedIndex - 1)}>
-                  <ChevronLeft size={16} /> Anterior
-                </button>
-                {!entryDone && (
-                  <button className="gpa-btn gpa-btn-ghost" style={{ flex: 1 }} disabled={isLastExercise} onClick={() => requestNavigate(focusedIndex + 1)}>
-                    Siguiente <ChevronRight size={16} />
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         )}
@@ -400,17 +452,16 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
           </button>
 
           <div style={{ textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: 24 }}>
-            <button className="gpa-link-btn faint" style={{ margin: '0 auto' }} onClick={() => { if (window.confirm('¿Descartar el entrenamiento? No se guardará.')) onDiscard(); }}>
+            <button className="gpa-link-btn faint" style={{ margin: '0 auto' }} onClick={async () => { if (await ask({ title: 'Descartar entrenamiento', text: 'Se borrará lo registrado hoy.', no: 'No, seguir', yes: 'Sí, descartar' })) onDiscard(); }}>
               <Trash2 size={16} /> Descartar Entrenamiento
             </button>
           </div>
         </div>
       </div>
 
-      <div className="gpa-bottom-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ color: 'var(--text-dim)', fontSize: 13 }}>Volumen de trabajo:</span>
-        <span className="accent-blue" style={{ fontSize: 16 }}>{Math.round(kgToDisplay(workingVolume, unit))} {unit}</span>
-      </div>
+      <WorkoutBar rest={rest} onStart={() => startRest(focusedIndex)} onStop={() => setRest({ ...rest, endsAt: null })}
+        canPrev={focusedIndex > 0} canNext={focusedIndex < total - 1} onPrev={() => requestNavigate(focusedIndex - 1)} onNext={() => requestNavigate(focusedIndex + 1)}
+        unit={unit} weight={entry?.sets.find(s => !s.completed)?.weight} />
 
       {pendingNav && (
         <FeelingPrompt exerciseName={pendingNav.exerciseName} onPick={resolveFeeling} onSkip={skipFeeling} />

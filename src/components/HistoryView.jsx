@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ask } from '../utils/ask';
 import { History as HistoryIcon, Trash2, Pencil, Check, X, Plus } from 'lucide-react';
 import { fmtDateLong, fmtClock, emptySet } from '../utils/helpers';
 import { FEELINGS } from '../utils/feelings';
@@ -21,7 +22,6 @@ function dominantFeeling(exercisesList) {
 
 export default function HistoryView({ sessions, onDelete, onUpdateSession }) {
   const [expanded, setExpanded] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState(null); // copia editable de session.exercises
 
@@ -135,15 +135,7 @@ export default function HistoryView({ sessions, onDelete, onUpdateSession }) {
 
                   <div className="gpa-row-gap" style={{ marginTop: 12 }}>
                     <button className="gpa-link-btn" onClick={() => startEdit(s)}><Pencil size={14} /> Editar</button>
-                    {confirmDelete === s.id ? (
-                      <>
-                        <span style={{ color: 'var(--text-dim)', fontSize: 13, alignSelf: 'center' }}>¿Eliminar sesión?</span>
-                        <button className="gpa-mini-btn danger" onClick={() => { onDelete(s.id); setConfirmDelete(null); }}>Sí</button>
-                        <button className="gpa-mini-btn" onClick={() => setConfirmDelete(null)}>No</button>
-                      </>
-                    ) : (
-                      <button className="gpa-link-btn faint" onClick={() => setConfirmDelete(s.id)}><Trash2 size={14} /> Eliminar</button>
-                    )}
+                    <button className="gpa-link-btn faint" onClick={async () => { if (await ask({ title: 'Eliminar entrenamiento', text: 'Se borrará de tu historial y progreso.', no: 'No, conservar', yes: 'Sí, eliminar' })) onDelete(s.id); }}><Trash2 size={14} /> Eliminar</button>
                   </div>
                 </div>
               )}

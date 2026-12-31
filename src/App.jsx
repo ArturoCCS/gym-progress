@@ -1,9 +1,23 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { loadKey, saveKey, buildProgressIndex, uid, emptySet, userKey } from './utils/helpers';
-import { getSession, setSession, clearSession, getAccountById } from './utils/auth';
+import { getSession, setSession, clearSession, getAccountById, acceptPrivacy } from './utils/auth';
+import { SERVER } from './utils/api';
+import { PRIVACY_VERSION } from './utils/privacy';
+import Panel from './components/Panel';
+import PrivacyNotice from './components/PrivacyNotice';
 import { DEFAULT_EXERCISES, DEFAULT_ROUTINES } from './data/seed';
 
+import { pullData } from './utils/api';
+
+import { planFor } from './utils/coach';
+import Onboarding from './components/Onboarding';
+import { ConfirmHost, Summary } from './components/Modals';
+import TipCard from './components/TipCard';
+import { nextTip } from './utils/tips';
+import { applyTheme } from './utils/theme';
+import { ask } from './utils/ask';
+import { kgToDisplay } from './utils/units';
 import Auth from './components/Auth';
 import Profile from './components/Profile';
 import ExerciseLibrary from './components/ExerciseLibrary';
@@ -15,7 +29,7 @@ import ProgressView from './components/ProgressView';
 import HistoryView from './components/HistoryView';
 import HelpGuide from './components/HelpGuide';
 
-const DEFAULT_SETTINGS = { weightUnit: 'kg', effortMethod: 'rpe' };
+const DEFAULT_SETTINGS = { weightUnit: 'kg', effortMethod: 'none' };
 
 function resolveInitialAccount() {
   const userId = getSession();
@@ -43,6 +57,12 @@ export default function App() {
 
   if (!account) return <Auth onAuthenticated={handleAuthenticated} />;
 
+  if (SERVER && account.consent !== PRIVACY_VERSION) {
+    return <PrivacyNotice onClose={handleLogout} onAccept={async () => setAccount(await acceptPrivacy(PRIVACY_VERSION))} />;
+  }
+
+  if (SERVER && ['/admin', '/gym'].includes(window.location.pathname)) return <Panel account={account} />;
+
   return <AuthenticatedApp account={account} onLogout={handleLogout} />;
 }
 
@@ -68,13 +88,17 @@ function AuthenticatedApp({ account, onLogout }) {
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
+  const [offline, setOffline] = useState(false);
   const [tab, setTab] = useState('home');
   const [view, setView] = useState('tabs');
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [summary, setSummary] = useState(null);
+  useEffect(() => { applyTheme(settings.theme); }, [settings.theme, settings.onboarded]);
 
   useEffect(() => {
     (async () => {
+      if (!(await pullData(account))) { setOffline(true); return; }
       const ex = await loadKey(K.exercises, null);
       const rt = await loadKey(K.routines, null);
       const ss = await loadKey(K.sessions, []);
@@ -107,24 +131,58 @@ function AuthenticatedApp({ account, onLogout }) {
   const exerciseById = useMemo(() => Object.fromEntries(exercises.map(e => [e.id, e])), [exercises]);
   const analytics = useMemo(() => buildProgressIndex(sessions), [sessions]);
 
+  function draftSets(exId, routine) {
+    const target = routine?.targets?.[exId] || {};
+    const sets = planFor(exId, sessions, target, settings).sets.map(s => ({ ...emptySet(0), ...s }));
+    if (target.warmup && sets[0] && !sets.some(s => s.type === 'warmup')) sets.unshift({ ...sets[0], type: 'warmup', weight: sets[0].weight ? Math.round(sets[0].weight) / 2 : '' });
+    return sets.map((s, i) => ({ ...s, setNumber: i + 1 }));
+  }
+
+  const shapeOf = list => JSON.stringify(list.map(e => [e.exerciseId, e.sets.map(s => s.type)]));
+
   function startWorkout(routine) {
     const exList = (routine ? routine.exercises : []).map(exId => {
       const ex = exerciseById[exId];
-      return { entryId: uid(), exerciseId: exId, exerciseName: ex ? ex.name : 'Ejercicio', sets: [emptySet(1)], feeling: null };
+      return { entryId: uid(), exerciseId: exId, exerciseName: ex ? ex.name : 'Ejercicio', sets: draftSets(exId, routine), feeling: null };
     });
-    const draft = { id: uid(), routineId: routine ? routine.id : null, routineName: routine ? routine.name : 'Entrenamiento Libre', date: new Date().toISOString(), startedAt: Date.now(), exercises: exList };
+    const draft = { id: uid(), routineId: routine ? routine.id : null, routineName: routine ? routine.name : 'Entrenamiento Libre', date: new Date().toISOString(), startedAt: Date.now(), exercises: exList, shape: shapeOf(exList) };
     persistActiveWorkout(draft);
     setView('workout');
   }
 
-  function finishWorkout() {
+  async function finishWorkout() {
     if (!activeWorkout) return;
     const durationSeconds = Math.round((Date.now() - activeWorkout.startedAt) / 1000);
     const rest = { ...activeWorkout };
     delete rest.startedAt;
+    delete rest.shape;
+    const routine = routines.find(r => r.id === activeWorkout.routineId);
+    if (routine && activeWorkout.shape && shapeOf(activeWorkout.exercises) !== activeWorkout.shape &&
+      await ask({ title: 'Cambiaste la rutina', text: `¿Guardar estos cambios en ${routine.name}?`, no: 'No, solo por hoy', yes: 'Sí, guardar' })) {
+      const targets = Object.fromEntries(activeWorkout.exercises.map(e => [e.exerciseId, { ...routine.targets?.[e.exerciseId], sets: '', reps: '', warmup: false, plan: e.sets.map((s, j) => ({ type: s.type, reps: routine.targets?.[e.exerciseId]?.plan?.[j]?.reps || s.reps, weight: s.weight })) }]));
+      persistRoutines(routines.map(r => r.id === routine.id ? { ...r, exercises: activeWorkout.exercises.map(e => e.exerciseId), targets } : r));
+    }
+    rest.exercises = rest.exercises.map(e => ({ ...e, sets: e.sets.filter(s => s.completed) })).filter(e => e.sets.length);
+    if (!rest.exercises.length) { discardWorkout(); return; }
     persistSessions([{ ...rest, date: new Date().toISOString(), durationSeconds }, ...sessions]);
+    const sets = rest.exercises.flatMap(e => e.sets.filter(s => s.type !== 'warmup'));
+    const total = sets.reduce((a, s) => a + (+s.weight || 0) * (+s.reps || 0), 0);
+    const minutes = Math.max(1, Math.round((Date.now() - new Date(activeWorkout.startedAt)) / 60000));
+    setSummary({
+      items: [[rest.exercises.length, 'ejercicios'], [sets.length, 'series'], [sets.reduce((a, s) => a + (+s.reps || 0), 0), 'reps'],
+        [Math.round(kgToDisplay(total, settings.weightUnit)), `${settings.weightUnit} movidos`], [minutes, 'minutos'], [sets.length ? (minutes / sets.length).toFixed(1) : '—', 'min por serie']],
+      exercises: rest.exercises, unit: settings.weightUnit,
+      records: rest.exercises.filter(e => analytics.index[e.exerciseId] && e.sets.some(s => s.type !== 'warmup' && +s.weight > analytics.index[e.exerciseId].bestWeight)).length,
+    });
     persistActiveWorkout(null);
     setView('tabs'); setTab('home');
+  }
+
+  function answerTip(tip, accept) {
+    persistSettings({ ...settings, ...(accept ? tip.change : {}), dismissedTips: [...(settings.dismissedTips || []), tip.id] });
+    if (accept && tip.warmup) {
+      persistRoutines(routines.map(r => r.exercises.length ? { ...r, targets: { ...r.targets, [r.exercises[0]]: { ...r.targets?.[r.exercises[0]], warmup: true } } } : r));
+    }
   }
 
   function discardWorkout() { persistActiveWorkout(null); setView('tabs'); }
@@ -168,24 +226,29 @@ function AuthenticatedApp({ account, onLogout }) {
   if (!ready) {
     return (
       <div className="gpa">
-        <div className="gpa-loading"><Dumbbell size={32} className="spin" /><p>Cargando tus datos…</p></div>
+        <div className="gpa-loading"><Dumbbell size={32} className="spin" /><p>{offline ? 'Sin conexión. Recarga cuando vuelvas a tener red.' : 'Cargando tus datos…'}</p></div>
       </div>
     );
   }
 
+  if (!settings.onboarded) return <Onboarding settings={settings} onDone={v => persistSettings({ ...settings, ...v, onboarded: true })} />;
+
   return (
     <div className="gpa">
+      <ConfirmHost />
+      {summary && <Summary data={summary} onClose={() => setSummary(null)} onProgress={() => { setSummary(null); setTab('progress'); }} />}
       {view === 'workout' && activeWorkout && (
         <ActiveWorkout
           workout={activeWorkout} exercises={exercises} exerciseById={exerciseById}
           progressIndex={analytics.index} settings={settings}
-          onUpdate={persistActiveWorkout} onFinish={finishWorkout} onDiscard={discardWorkout}
+          sessions={sessions} routine={routines.find(r => r.id === activeWorkout.routineId)}
+          onUpdateSettings={persistSettings} onUpdate={persistActiveWorkout} onFinish={finishWorkout} onDiscard={discardWorkout}
           onAddCustomExercise={addCustomExercise}
         />
       )}
       {view === 'routineEdit' && (
         <RoutineEditor
-          routine={editingRoutine} exercises={exercises} routines={routines}
+          unit={settings.weightUnit} routine={editingRoutine} exercises={exercises} routines={routines}
           onAddCustomExercise={addCustomExercise}
           onUpdateExercise={updateExercise} onDeleteExercise={deleteExercise}
           onCancel={() => { setView('tabs'); setEditingRoutine(null); }} onSave={saveRoutine}
@@ -197,8 +260,8 @@ function AuthenticatedApp({ account, onLogout }) {
             {tab === 'home' && (
               <Dashboard
                 routines={routines} sessions={sessions} exercises={exercises} exerciseById={exerciseById}
-                progressIndex={analytics.index}
-                onStart={startWorkout} onFreestyle={() => startWorkout(null)}
+                progressIndex={analytics.index} unit={settings.weightUnit}
+                settings={settings} tipCard={<TipCard tip={nextTip(settings, sessions.length, routines)} onAnswer={answerTip} />} onStart={startWorkout} onFreestyle={() => startWorkout(null)}
                 onEditRoutine={r => { setEditingRoutine(r); setView('routineEdit'); }}
                 onNewRoutine={() => { setEditingRoutine(null); setView('routineEdit'); }}
                 onDeleteRoutine={deleteRoutine}
@@ -211,7 +274,7 @@ function AuthenticatedApp({ account, onLogout }) {
                 onCreate={addCustomExercise} onUpdate={updateExercise} onDelete={deleteExercise}
               />
             )}
-            {tab === 'progress' && <ProgressView exercises={exercises} progressIndex={analytics.index} />}
+            {tab === 'progress' && <ProgressView exercises={exercises} exerciseById={exerciseById} progressIndex={analytics.index} sessions={sessions} settings={settings} onUpdateSettings={persistSettings} />}
             {tab === 'history' && <HistoryView sessions={sessions} onDelete={deleteSession} onUpdateSession={updateSession} />}
             {tab === 'profile' && (
               <Profile

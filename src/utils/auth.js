@@ -16,6 +16,19 @@
 // ---------------------------------------------------------------------------
 
 import { uid } from './helpers';
+import { SERVER, api } from './api';
+
+const REMOTE_KEY = 'sobrecarga:server_account';
+
+async function remote(path, body) {
+  try {
+    const { account } = await api(path, 'POST', body);
+    localStorage.setItem(REMOTE_KEY, JSON.stringify(account));
+    return { ok: true, account };
+  } catch (e) {
+    return { ok: false, error: e.status ? e.message : 'No hay conexión con el servidor.' };
+  }
+}
 
 const ACCOUNTS_KEY = 'sobrecarga:accounts';
 const SESSION_KEY = 'sobrecarga:session';
@@ -51,10 +64,15 @@ export function setSession(userId) {
 }
 
 export function clearSession() {
+  if (SERVER) api('logout', 'POST').catch(() => {});
   try { localStorage.removeItem(SESSION_KEY); } catch { /* noop */ }
 }
 
 export function getAccountById(userId) {
+  if (SERVER) {
+    const acc = JSON.parse(localStorage.getItem(REMOTE_KEY) || 'null');
+    return acc?.id === userId ? acc : null;
+  }
   return getAccounts().find(a => a.id === userId) || null;
 }
 
@@ -63,6 +81,7 @@ export function getAccountById(userId) {
  * Devuelve { ok: true, account } o { ok: false, error }.
  */
 export async function registerAccount({ username, password, inviteCode }) {
+  if (SERVER) return remote('register', { username, password, inviteCode });
   const cleanUsername = username.trim();
   if (cleanUsername.length < 3) return { ok: false, error: 'El usuario debe tener al menos 3 caracteres.' };
   if (password.length < 4) return { ok: false, error: 'La contraseña debe tener al menos 4 caracteres.' };
@@ -86,10 +105,25 @@ export async function registerAccount({ username, password, inviteCode }) {
  * Inicia sesión. Devuelve { ok: true, account } o { ok: false, error }.
  */
 export async function loginAccount({ username, password }) {
+  if (SERVER) return remote('login', { username, password });
   const accounts = getAccounts();
   const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
   if (!account) return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   const hash = await hashPassword(password);
   if (hash !== account.passwordHash) return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   return { ok: true, account };
+}
+
+export async function acceptPrivacy(version) {
+  const { account } = await api('consent', 'POST', { version });
+  localStorage.setItem(REMOTE_KEY, JSON.stringify(account));
+  return account;
+}
+
+export async function deleteOwnAccount(id) {
+  await api('me', 'DELETE');
+  Object.keys(localStorage)
+    .filter(k => k.includes(id) || k === REMOTE_KEY || k === SESSION_KEY)
+    .forEach(k => localStorage.removeItem(k));
+  location.reload();
 }

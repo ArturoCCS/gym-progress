@@ -1,16 +1,20 @@
-# React + Vite
+# Sobrecarga Progresiva
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Local (tu equipo)
+Con Docker: `docker compose up -d --build` y abre http://localhost:3000
+Sin Docker (Node 24): `npm ci && npm run build:server && npm start`
 
-Currently, two official plugins are available:
+## Nube
+Despliega el `Dockerfile` en un servicio con **disco persistente** montado en `/data`, con HTTPS.
+Variables: `ADMIN_USER`, `ADMIN_PASSWORD`, `COOKIE_SECURE=1`, `REGISTRATION` (`open`, `invite`, `closed`), `INVITE_CODE`.
+Sin `ADMIN_USER`, la primera cuenta registrada es administradora.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Solo navegador (como antes)
+`npm run build` genera la versión estática sin servidor.
 
-## React Compiler
+## Migrar datos
+En el mismo dominio y puerto, entra con el mismo nombre de usuario y acepta subir los datos.
+Desde otra dirección: exporta el backup en la versión antigua e impórtalo en la nueva.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Respaldo
+Detén el servicio y copia la carpeta `/data` completa.

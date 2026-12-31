@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ask } from '../utils/ask';
 import { Dumbbell, Search, Plus, Pencil, Trash2, Check, X, AlertTriangle } from 'lucide-react';
 import { colorForGroup, MUSCLE_GROUPS } from '../utils/helpers';
 
@@ -33,7 +34,7 @@ export default function ExerciseLibrary({ exercises, routines, progressIndex, on
     setEditingId(null);
   }
 
-  function handleDelete(ex) {
+  async function handleDelete(ex) {
     const usedIn = routinesUsing(ex.id);
     if (usedIn.length > 0) {
       setBlockedMsg(`"${ex.name}" se usa en ${usedIn.length} rutina(s) (${usedIn.map(r => r.name).join(', ')}). Quítalo de esas rutinas antes de eliminarlo.`);
@@ -43,7 +44,7 @@ export default function ExerciseLibrary({ exercises, routines, progressIndex, on
     const warning = hasHistory
       ? `"${ex.name}" tiene entrenamientos registrados. Seguirán visibles en tu Historial, pero dejará de aparecer en Progreso. ¿Eliminar de la librería igualmente?`
       : `¿Eliminar "${ex.name}" de tu librería de ejercicios?`;
-    if (window.confirm(warning)) onDelete(ex.id);
+    if (await ask({ title: 'Eliminar ejercicio', text: warning, no: 'No, conservar', yes: 'Sí, eliminar' })) onDelete(ex.id);
   }
 
   function handleCreate() {

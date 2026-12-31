@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react';
-import { UserCircle, LogOut, Download, Upload, ShieldAlert, Weight, HelpCircle, ChevronRight } from 'lucide-react';
+import { ask } from '../utils/ask';
+import Preferences from './Preferences';
+import { UserCircle, LogOut, Download, Upload, ShieldAlert, HelpCircle, ChevronRight } from 'lucide-react';
 import { buildBackup, downloadBackup, parseAndValidateBackup, readFileAsText } from '../utils/backup';
-import { EFFORT_METHODS } from '../utils/effort';
+import { SERVER } from '../utils/api';
+import PrivacyNotice from './PrivacyNotice';
+import { deleteOwnAccount } from '../utils/auth';
 
 export default function Profile({ account, exercises, routines, sessions, settings, onUpdateSettings, onImport, onLogout, onOpenHelp }) {
   const fileRef = useRef(null);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [status, setStatus] = useState(null); // { type: 'ok'|'error', message }
 
   function handleExport() {
@@ -23,11 +28,7 @@ export default function Profile({ account, exercises, routines, sessions, settin
     if (!result.ok) { setStatus({ type: 'error', message: result.error }); return; }
 
     const { exercises: bx, routines: br, sessions: bs } = result.backup;
-    const confirmed = window.confirm(
-      `Esto reemplazará TODOS tus datos actuales por los del backup ` +
-      `(${bx.length} ejercicios, ${br.length} rutinas, ${bs.length} entrenamientos). ` +
-      `¿Continuar?`
-    );
+    const confirmed = await ask({ title: 'Importar respaldo', text: `Reemplazará todos tus datos actuales por ${bx.length} ejercicios, ${br.length} rutinas y ${bs.length} entrenamientos.`, no: 'No, cancelar', yes: 'Sí, reemplazar' });
     if (!confirmed) return;
 
     onImport({ exercises: bx, routines: br, sessions: bs });
@@ -52,7 +53,7 @@ export default function Profile({ account, exercises, routines, sessions, settin
 
         <button
           className="gpa-routine-card"
-          style={{ width: '100%', marginBottom: 20, cursor: 'pointer', border: '1px solid var(--accent-blue)', background: 'rgba(59,130,246,0.08)' }}
+          style={{ width: '100%', marginBottom: 20, cursor: 'pointer', border: '1px solid var(--accent-blue)', color: 'var(--text)', background: 'rgba(59,130,246,0.08)' }}
           onClick={onOpenHelp}
         >
           <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginRight: 12 }}>
@@ -65,57 +66,15 @@ export default function Profile({ account, exercises, routines, sessions, settin
           <ChevronRight size={18} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
         </button>
 
-        <div className="gpa-section-head" style={{ padding: '0 0 8px' }}><h2>Preferencias</h2></div>
+        {SERVER && (account.role === 'admin' || ['owner', 'reception', 'trainer'].includes(account.gym_role)) && (
+          <a className="gpa-btn gpa-btn-primary" style={{ display: 'flex', justifyContent: 'center', marginBottom: 20, textDecoration: 'none' }} href={account.role === 'admin' ? '/admin' : '/gym'}>Abrir panel de administración</a>
+        )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <Weight size={16} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-          <span style={{ fontSize: 13, flex: 1 }}>Unidad de peso</span>
-          <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
-            {['kg', 'lb'].map(u => (
-              <button
-                key={u}
-                onClick={() => onUpdateSettings({ ...settings, weightUnit: u })}
-                style={{
-                  padding: '7px 16px', fontSize: 13, fontWeight: 700, border: 'none', cursor: 'pointer',
-                  background: settings.weightUnit === u ? 'var(--accent-blue)' : 'transparent',
-                  color: settings.weightUnit === u ? '#fff' : 'var(--text-dim)',
-                }}
-              >
-                {u.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: -8, marginBottom: 18 }}>
-          Todo se guarda internamente en kg, así que puedes cambiar de unidad cuando quieras
-          (por ejemplo, si cambias de gimnasio) sin perder la comparación con tu historial.
-        </p>
-
-        <span style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>Esfuerzo percibido</span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
-          {EFFORT_METHODS.map(m => (
-            <button
-              key={m.id}
-              onClick={() => onUpdateSettings({ ...settings, effortMethod: m.id })}
-              style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                padding: '10px 14px', borderRadius: 12, textAlign: 'left', cursor: 'pointer',
-                border: `1px solid ${settings.effortMethod === m.id ? 'var(--accent-blue)' : 'var(--border)'}`,
-                background: 'transparent', color: 'var(--text)',
-              }}
-            >
-              <span>
-                <b style={{ fontSize: 13.5 }}>{m.label}</b>
-                <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-dim)' }}>{m.hint}</span>
-              </span>
-              {settings.effortMethod === m.id && <span style={{ color: 'var(--accent-blue)', fontSize: 18 }}>✓</span>}
-            </button>
-          ))}
-        </div>
+        <Preferences settings={settings} onChange={onUpdateSettings} />
 
         <div className="gpa-section-head" style={{ padding: '0 0 8px' }}><h2>Copia de seguridad</h2></div>
         <p style={{ color: 'var(--text-dim)', fontSize: 13, lineHeight: 1.5, marginTop: 0 }}>
-          Tus datos viven solo en este navegador. Antes de una actualización grande de la app,
+          {SERVER ? 'Tus datos se sincronizan con el servidor.' : 'Tus datos viven solo en este navegador.'} Antes de una actualización grande de la app,
           descarga tu historial — si algo sale mal, podrás recuperarlo importando el mismo archivo.
         </p>
 
@@ -140,8 +99,18 @@ export default function Profile({ account, exercises, routines, sessions, settin
           </div>
         )}
 
+        {SERVER && (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 20, marginTop: 24 }}>
+            <button className="gpa-link-btn" onClick={() => setShowPrivacy(true)}>Aviso de privacidad</button>
+            {account.role !== 'admin' && (
+              <button className="gpa-link-btn faint" onClick={async () => await ask({ title: 'Eliminar tu cuenta', text: 'Se borran todos tus datos y no se puede deshacer.', no: 'No, conservarla', yes: 'Sí, eliminar' }) && deleteOwnAccount(account.id).catch(e => setStatus({ type: 'error', message: e.message }))}>Eliminar mi cuenta</button>
+            )}
+          </div>
+        )}
+        {showPrivacy && <PrivacyNotice onClose={() => setShowPrivacy(false)} />}
+
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 28, paddingTop: 20, textAlign: 'center' }}>
-          <button className="gpa-link-btn faint" style={{ margin: '0 auto' }} onClick={() => { if (window.confirm('¿Cerrar sesión?')) onLogout(); }}>
+          <button className="gpa-link-btn faint" style={{ margin: '0 auto' }} onClick={async () => { if (await ask({ title: 'Cerrar sesión', text: 'Tendrás que entrar de nuevo.', no: 'No, quedarme', yes: 'Sí, salir' })) onLogout(); }}>
             <LogOut size={16} /> Cerrar sesión
           </button>
         </div>

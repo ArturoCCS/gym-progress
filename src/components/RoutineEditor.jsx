@@ -1,10 +1,15 @@
 import { useState } from 'react';
+import { DAYS } from '../utils/profile';
+import SetPlanEditor from './SetPlanEditor';
+import { ask } from '../utils/ask';
 import { ChevronLeft, Plus, Search, Check, Pencil, Trash2, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import { uid, colorForGroup, MUSCLE_GROUPS } from '../utils/helpers';
 
-export default function RoutineEditor({ routine, exercises, routines, onAddCustomExercise, onUpdateExercise, onDeleteExercise, onCancel, onSave }) {
+export default function RoutineEditor({ routine, exercises, routines, onAddCustomExercise, onUpdateExercise, onDeleteExercise, onCancel, onSave, unit }) {
   const [name, setName] = useState(routine ? routine.name : '');
   const [selected, setSelected] = useState(routine ? [...routine.exercises] : []);
+  const [targets, setTargets] = useState(routine?.targets || {});
+  const [days, setDays] = useState(routine?.days || []);
   const [query, setQuery] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState('');
@@ -39,14 +44,14 @@ export default function RoutineEditor({ routine, exercises, routines, onAddCusto
     setEditingId(null);
   }
 
-  function handleDelete(e, ex) {
+  async function handleDelete(e, ex) {
     e.stopPropagation();
     const usedElsewhere = (routines || []).filter(r => r.id !== (routine && routine.id) && r.exercises.includes(ex.id));
     if (usedElsewhere.length > 0) {
       window.alert(`"${ex.name}" también se usa en otras rutinas (${usedElsewhere.map(r => r.name).join(', ')}). Quítalo de ahí primero, o edítalo desde la pantalla "Ejercicios".`);
       return;
     }
-    if (window.confirm(`¿Eliminar "${ex.name}" de tu librería de ejercicios? Se quitará de esta rutina.`)) {
+    if (await ask({ title: 'Eliminar ejercicio', text: `¿Eliminar "${ex.name}" de tu librería de ejercicios? Se quitará de esta rutina.`, no: 'No, conservar', yes: 'Sí, eliminar' })) {
       onDeleteExercise(ex.id);
       setSelected(sel => sel.filter(id => id !== ex.id));
     }
@@ -62,7 +67,7 @@ export default function RoutineEditor({ routine, exercises, routines, onAddCusto
   
   function handleSave() {
     if (!name.trim() || selected.length === 0) return;
-    onSave({ id: routine ? routine.id : uid(), name: name.trim(), exercises: selected });
+    onSave({ id: routine ? routine.id : uid(), name: name.trim(), exercises: selected, targets, days });
   }
 
   return (
@@ -75,6 +80,11 @@ export default function RoutineEditor({ routine, exercises, routines, onAddCusto
       <div className="gpa-scroll">
         <input className="gpa-input" placeholder="Nombre de la rutina (ej. Día A - Torso)" value={name} onChange={e => setName(e.target.value)} />
 
+        <div className="gpa-routine-sub">Días en que la haces (opcional)</div>
+        <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
+          {DAYS.map(([d, label]) => <button key={d} className={`gpa-chip ${days.includes(d) ? 'active' : ''}`} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter(x => x !== d) : [...days, d])}>{label}</button>)}
+        </div>
+
         {selected.length > 0 && (
           <>
             <div className="gpa-section-head" style={{ marginTop: 16, padding: '0 0 8px' }}>
@@ -85,7 +95,8 @@ export default function RoutineEditor({ routine, exercises, routines, onAddCusto
                 const ex = exerciseById[exId];
                 if (!ex) return null;
                 return (
-                  <div key={exId} className="gpa-pick-row" style={{ cursor: 'default' }}>
+                  <div key={exId}>
+                  <div className="gpa-pick-row" style={{ cursor: 'default' }}>
                     <GripVertical size={14} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
                     <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-dim)', width: 16, flexShrink: 0 }}>{i + 1}</span>
                     <span className={`mini-plate ${colorForGroup(ex.muscleGroup)}`} />
@@ -95,6 +106,8 @@ export default function RoutineEditor({ routine, exercises, routines, onAddCusto
                     <button className="gpa-icon-btn faint" style={{ width: 30, height: 30 }} disabled={i === 0} onClick={() => moveSelected(i, -1)} aria-label="Subir"><ChevronUp size={16} /></button>
                     <button className="gpa-icon-btn faint" style={{ width: 30, height: 30 }} disabled={i === selected.length - 1} onClick={() => moveSelected(i, 1)} aria-label="Bajar"><ChevronDown size={16} /></button>
                     <button className="gpa-icon-btn faint" style={{ width: 30, height: 30 }} onClick={() => toggle(exId)} aria-label="Quitar de la rutina"><X size={16} /></button>
+                  </div>
+                  <SetPlanEditor value={targets[exId]} unit={unit} onChange={v => setTargets(t => ({ ...t, [exId]: v }))} />
                   </div>
                 );
               })}

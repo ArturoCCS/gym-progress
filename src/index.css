@@ -177,3 +177,8 @@ button { cursor: pointer; transition: 0.15s; font-family: inherit; }
   font-weight: 700; font-size: 14.5px; cursor: pointer;
 }
 .gpa-cta-done:hover { background: rgba(16, 185, 129, 0.18); }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+
+:root[data-theme="claro"] { --bg: #f6f6f4; --card-bg: #ffffff; --card-bg-hover: #ececea; --text: #17191d; --text-dim: #575c63; --border: #d9d9d4; color-scheme: light; }
+:root[data-theme="negro"] { --bg: #000000; --card-bg: #0c0c0e; --card-bg-hover: #161619; --border: #232327; }

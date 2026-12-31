@@ -80,11 +80,10 @@ export function getRecommendations({ sessions, progressIndex, exerciseById }) {
 
     // Subir peso: las últimas 2 veces se sintieron fáciles.
     if (recent.slice(0, 2).every(feelsEasy)) {
-      const bump = Math.max(1, Math.round(progressIndex[exId].bestWeight * 0.025));
       recs.push({
         id: `up_${exId}`, type: 'increase_weight', exerciseId: exId,
         title: `Sube peso en ${meta.name}`,
-        message: `Tus últimas sesiones se sintieron cómodas (RIR alto / esfuerzo bajo). Prueba +${bump}kg la próxima vez.`,
+        message: `Tus últimas sesiones se sintieron cómodas. Prueba subir un poco el peso la próxima vez.`,
       });
       continue; // no mezclamos "subir" y "bajar" para el mismo ejercicio
     }
@@ -95,9 +94,9 @@ export function getRecommendations({ sessions, progressIndex, exerciseById }) {
       const stagnant = history.length >= 3 && history[history.length - 1].oneRM <= history[history.length - 3].oneRM;
       recs.push({
         id: `down_${exId}`, type: stagnant ? 'deload' : 'caution', exerciseId: exId,
-        title: stagnant ? `Considera un deload en ${meta.name}` : `Ve con cuidado en ${meta.name}`,
+        title: stagnant ? `Baja un poco el peso en ${meta.name}` : `Ve con cuidado en ${meta.name}`,
         message: stagnant
-          ? 'Llevas dos sesiones al límite y tu 1RM estimado no mejora. Baja el peso ~10% una sesión, o añade un día extra de descanso antes.'
+          ? 'Dos veces al límite y sin avanzar. Usa un 10% menos la próxima vez, o descansa un día más.'
           : 'Tus últimas series fueron muy exigentes. Está bien, pero vigila la técnica y el descanso entre series.',
       });
       continue;
@@ -112,7 +111,7 @@ export function getRecommendations({ sessions, progressIndex, exerciseById }) {
         recs.push({
           id: `switch_${exId}`, type: 'switch_exercise', exerciseId: exId,
           title: `${meta.name} lleva un tiempo plano`,
-          message: 'Tu 1RM estimado no ha subido en tus últimas 4 sesiones. Puede ser buen momento para probar una variante (agarre, ángulo, o un ejercicio distinto para el mismo grupo muscular).',
+          message: '4 entrenamientos sin avanzar. Prueba una repetición más, una serie extra o una variante del ejercicio.',
         });
       }
     }

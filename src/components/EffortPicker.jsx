@@ -16,6 +16,22 @@ export default function EffortPicker({ method, rpe, rir, onChange }) {
   const showRir = method === 'rir' || method === 'both';
   const missing = (showRpe && rpe == null) || (showRir && rir == null);
 
+  if (method === 'none') return null;
+  if (method === 'simple') {
+    return (
+      <div style={{ margin: '10px 0' }}>
+        <div style={{ fontSize: 13, marginBottom: 6 }}>¿Cómo estuvo la serie que hiciste?</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {[['Fácil', 'podías 4 o más', 4], ['Bien', 'podías 2', 2], ['Duro', 'podías 1', 1], ['Al límite', 'ni una más', 0]].map(([word, hint, v]) => (
+            <button key={word} className={`gpa-chip ${rir === v ? 'active' : ''}`} style={{ flex: 1, padding: '8px 2px' }} aria-pressed={rir === v} onClick={() => pickRir(v)}>
+              <b style={{ display: 'block' }}>{word}</b><span style={{ fontSize: 10 }}>{hint}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   function pickRpe(value) {
     onChange({ rpe: value, rir: rirFromRpe(value) });
   }
@@ -55,6 +71,8 @@ export default function EffortPicker({ method, rpe, rir, onChange }) {
           </HScroll>
         </div>
       )}
+
+      {showRir && <div className="gpa-routine-sub">RIR = repeticiones que te sobraban. 0: ni una más. 5+: muy fácil.</div>}
 
       {showInfo && <EffortInfoModal onClose={() => setShowInfo(false)} />}
     </div>
