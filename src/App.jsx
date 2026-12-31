@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { loadKey, saveKey, buildProgressIndex, uid, emptySet, userKey } from './utils/helpers';
 import { getSession, setSession, clearSession, getAccountById, acceptPrivacy } from './utils/auth';
@@ -103,6 +103,7 @@ function AuthenticatedApp({ account, onLogout }) {
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const [summary, setSummary] = useState(null);
+  const finishingWorkout = useRef(false);
   useLayoutEffect(() => { applyTheme(settings.theme); }, [settings.theme, settings.onboarded]);
 
   useEffect(() => {
@@ -159,32 +160,37 @@ function AuthenticatedApp({ account, onLogout }) {
     setView('workout');
   }
 
-  async function finishWorkout() {
-    if (!activeWorkout) return;
-    const durationSeconds = Math.round((Date.now() - activeWorkout.startedAt) / 1000);
-    const rest = { ...activeWorkout };
-    delete rest.startedAt;
-    delete rest.shape;
-    const routine = routines.find(r => r.id === activeWorkout.routineId);
-    if (routine && activeWorkout.shape && shapeOf(activeWorkout.exercises) !== activeWorkout.shape &&
-      await ask({ title: 'Cambiaste la rutina', text: `¿Guardar estos cambios en ${routine.name}?`, no: 'No, solo por hoy', yes: 'Sí, guardar' })) {
-      const targets = Object.fromEntries(activeWorkout.exercises.map(e => [e.exerciseId, { ...routine.targets?.[e.exerciseId], sets: '', reps: '', warmup: false, plan: e.sets.map((s, j) => ({ type: s.type, reps: routine.targets?.[e.exerciseId]?.plan?.[j]?.reps || s.reps, weight: s.weight })) }]));
-      persistRoutines(routines.map(r => r.id === routine.id ? { ...r, exercises: activeWorkout.exercises.map(e => e.exerciseId), targets } : r));
+  async function finishWorkout(workoutToFinish = activeWorkout) {
+    if (!workoutToFinish || finishingWorkout.current) return;
+    finishingWorkout.current = true;
+    try {
+      const durationSeconds = Math.round((Date.now() - workoutToFinish.startedAt) / 1000);
+      const rest = { ...workoutToFinish };
+      delete rest.startedAt;
+      delete rest.shape;
+      const routine = routines.find(r => r.id === workoutToFinish.routineId);
+      if (routine && workoutToFinish.shape && shapeOf(workoutToFinish.exercises) !== workoutToFinish.shape &&
+        await ask({ title: 'Cambiaste la rutina', text: `¿Guardar estos cambios en ${routine.name}?`, no: 'No, solo por hoy', yes: 'Sí, guardar' })) {
+        const targets = Object.fromEntries(workoutToFinish.exercises.map(e => [e.exerciseId, { ...routine.targets?.[e.exerciseId], sets: '', reps: '', warmup: false, plan: e.sets.map((s, j) => ({ type: s.type, reps: routine.targets?.[e.exerciseId]?.plan?.[j]?.reps || s.reps, weight: s.weight })) }]));
+        persistRoutines(routines.map(r => r.id === routine.id ? { ...r, exercises: workoutToFinish.exercises.map(e => e.exerciseId), targets } : r));
+      }
+      rest.exercises = rest.exercises.map(e => ({ ...e, sets: e.sets.filter(s => s.completed) })).filter(e => e.sets.length);
+      if (!rest.exercises.length) { discardWorkout(); return; }
+      persistSessions([{ ...rest, date: new Date().toISOString(), durationSeconds }, ...sessions]);
+      const sets = rest.exercises.flatMap(e => e.sets.filter(s => s.type !== 'warmup'));
+      const total = sets.reduce((a, s) => a + (+s.weight || 0) * (+s.reps || 0), 0);
+      const minutes = Math.max(1, Math.round((Date.now() - new Date(workoutToFinish.startedAt)) / 60000));
+      setSummary({
+        items: [[rest.exercises.length, 'ejercicios'], [sets.length, 'series'], [sets.reduce((a, s) => a + (+s.reps || 0), 0), 'reps'],
+          [Math.round(kgToDisplay(total, settings.weightUnit)), `${settings.weightUnit} movidos`], [minutes, 'minutos'], [sets.length ? (minutes / sets.length).toFixed(1) : '—', 'min por serie']],
+        exercises: rest.exercises, unit: settings.weightUnit,
+        records: rest.exercises.filter(e => analytics.index[e.exerciseId] && e.sets.some(s => s.type !== 'warmup' && +s.weight > analytics.index[e.exerciseId].bestWeight)).length,
+      });
+      persistActiveWorkout(null);
+      setView('tabs'); setTab('home');
+    } finally {
+      finishingWorkout.current = false;
     }
-    rest.exercises = rest.exercises.map(e => ({ ...e, sets: e.sets.filter(s => s.completed) })).filter(e => e.sets.length);
-    if (!rest.exercises.length) { discardWorkout(); return; }
-    persistSessions([{ ...rest, date: new Date().toISOString(), durationSeconds }, ...sessions]);
-    const sets = rest.exercises.flatMap(e => e.sets.filter(s => s.type !== 'warmup'));
-    const total = sets.reduce((a, s) => a + (+s.weight || 0) * (+s.reps || 0), 0);
-    const minutes = Math.max(1, Math.round((Date.now() - new Date(activeWorkout.startedAt)) / 60000));
-    setSummary({
-      items: [[rest.exercises.length, 'ejercicios'], [sets.length, 'series'], [sets.reduce((a, s) => a + (+s.reps || 0), 0), 'reps'],
-        [Math.round(kgToDisplay(total, settings.weightUnit)), `${settings.weightUnit} movidos`], [minutes, 'minutos'], [sets.length ? (minutes / sets.length).toFixed(1) : '—', 'min por serie']],
-      exercises: rest.exercises, unit: settings.weightUnit,
-      records: rest.exercises.filter(e => analytics.index[e.exerciseId] && e.sets.some(s => s.type !== 'warmup' && +s.weight > analytics.index[e.exerciseId].bestWeight)).length,
-    });
-    persistActiveWorkout(null);
-    setView('tabs'); setTab('home');
   }
 
   function answerTip(tip, accept) {

@@ -23,8 +23,7 @@ const GROUPS = [
       ['none', 'No preguntar', 'Solo anotas peso y repeticiones.'], ['simple', 'Con palabras', 'Fácil, Bien, Duro o Al límite.'],
       ['rir', 'RIR', 'Cuántas reps más podías hacer (0 a 5).'], ['rpe', 'RPE', 'Qué tan duro fue, de 6 a 10.'], ['both', 'Ambos', 'Marcas uno y calculamos el otro.']]],
   ]],
-  ['Apariencia y calendario', [
-    ['theme', 'Colores', 'Cambia al momento.', 'oscuro', [['oscuro', 'Oscuro'], ['claro', 'Claro'], ['negro', 'Negro']]],
+  ['Calendario', [
     ['weekStart', 'La semana empieza', 'Ordena tu calendario y tus gráficas.', '1', [['1', 'Lunes'], ['0', 'Domingo']]],
   ]],
   ['Medidas', [
@@ -37,8 +36,9 @@ export default function Preferences({ settings, onChange }) {
   return (
     <>
       {GROUPS.map(([group, items]) => (
-        <section key={group} style={{ marginBottom: 24 }}>
-          <div className="gpa-section-head" style={{ padding: '0 0 8px' }}><h2>{group}</h2></div>
+        <details key={group} className="gpa-settings-group">
+          <summary>{group}<span aria-hidden="true">⌄</span></summary>
+          <div className="gpa-settings-group-content">
           {items.map(([key, title, why, def, options]) => {
             const value = settings[key] || def;
             return (
@@ -54,31 +54,37 @@ export default function Preferences({ settings, onChange }) {
               </div>
             );
           })}
-        </section>
+          </div>
+        </details>
       ))}
-      <div className="gpa-routine-card" style={{ display: 'block', marginBottom: 10 }}>
-        <div className="gpa-routine-name">Lesiones o molestias</div>
-        <div className="gpa-routine-sub">Te avisamos en los ejercicios relacionados. No es un consejo médico.</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-          {INJURIES.map(([id, label]) => {
-            const on = settings.injuries?.includes(id);
-            return <button key={id} className={`gpa-chip ${on ? 'active' : ''}`} aria-pressed={!!on} onClick={() => onChange({ ...settings, injuries: on ? settings.injuries.filter(x => x !== id) : [...(settings.injuries || []), id] })}>{label}</button>;
-          })}
+      <details className="gpa-settings-group">
+        <summary>Molestias y ayuda<span aria-hidden="true">⌄</span></summary>
+        <div className="gpa-settings-group-content">
+          <div className="gpa-routine-card" style={{ display: 'block', marginBottom: 10 }}>
+            <div className="gpa-routine-name">Lesiones o molestias</div>
+            <div className="gpa-routine-sub">Te avisamos en ejercicios relacionados. No sustituye consejo médico.</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {INJURIES.map(([id, label]) => {
+                const on = settings.injuries?.includes(id);
+                return <button key={id} className={`gpa-chip ${on ? 'active' : ''}`} aria-pressed={!!on} onClick={() => onChange({ ...settings, injuries: on ? settings.injuries.filter(x => x !== id) : [...(settings.injuries || []), id] })}>{label}</button>;
+              })}
+            </div>
+          </div>
+          <div className="gpa-routine-card" style={{ display: 'block', marginBottom: 10 }}>
+            <div className="gpa-routine-name">Cuándo ver cada sugerencia</div>
+            {TIPS.map(t => (
+              <label key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 13 }}>{t.label}
+                <select className="gpa-input" style={{ width: 'auto' }} value={settings.tipAt?.[t.id] ?? t.at} onChange={e => onChange({ ...settings, tipAt: { ...settings.tipAt, [t.id]: +e.target.value } })}>
+                  {[...new Set([1, 3, 5, 6, 10, 20, t.at])].sort((a, b) => a - b).map(n => <option key={n} value={n}>tras {n} entrenos</option>)}
+                  <option value={0}>Nunca</option>
+                </select>
+              </label>
+            ))}
+            <button className="gpa-link-btn" onClick={() => onChange({ ...settings, dismissedTips: [] })}>Volver a mostrar las descartadas</button>
+          </div>
+          <button className="gpa-btn gpa-btn-ghost" style={{ width: '100%', marginBottom: 8 }} onClick={() => onChange({ ...settings, onboarded: false })}>Ver la introducción otra vez</button>
         </div>
-      </div>
-      <div className="gpa-routine-card" style={{ display: 'block', marginBottom: 10 }}>
-        <div className="gpa-routine-name">Cuándo ver cada sugerencia</div>
-        {TIPS.map(t => (
-          <label key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>{t.label}
-            <select className="gpa-input" style={{ width: 'auto' }} value={settings.tipAt?.[t.id] ?? t.at} onChange={e => onChange({ ...settings, tipAt: { ...settings.tipAt, [t.id]: +e.target.value } })}>
-              {[...new Set([1, 3, 5, 6, 10, 20, t.at])].sort((a, b) => a - b).map(n => <option key={n} value={n}>tras {n} entrenos</option>)}
-              <option value={0}>Nunca</option>
-            </select>
-          </label>
-        ))}
-        <button className="gpa-link-btn" onClick={() => onChange({ ...settings, dismissedTips: [] })}>Volver a mostrar las descartadas</button>
-      </div>
-      <button className="gpa-btn gpa-btn-ghost" style={{ width: '100%', marginBottom: 24 }} onClick={() => onChange({ ...settings, onboarded: false })}>Ver la introducción otra vez</button>
+      </details>
     </>
   );
 }

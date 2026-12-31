@@ -23,21 +23,22 @@ export function ConfirmHost() {
   );
 }
 
-// Cada paso usa public/tutorials/<id>.mp4 si existe; si no, muestra el icono.
 export function Steps({ steps, onClose }) {
   const [i, setI] = useState(0);
-  const [missing, setMissing] = useState({});
-  const { id, Icon, title, text } = steps[i];
+  const { Icon, title, text } = steps[i];
   const last = i === steps.length - 1;
   return (
     <div className="gpa-sheet-overlay" role="dialog" aria-modal="true">
       <div className="gpa-sheet" style={box}>
-        {missing[id]
-          ? <Icon size={64} style={{ color: 'var(--accent-blue)', margin: '20px 0' }} />
-          : <video key={id} src={`${import.meta.env.BASE_URL}tutorials/${id}.mp4`} autoPlay muted loop playsInline style={{ width: '100%', maxHeight: '40vh' }} onError={() => setMissing(m => ({ ...m, [id]: true }))} />}
+        <div className="gpa-tutorial-visual" aria-hidden="true">
+          <Icon size={48} />
+          <span>PASO {i + 1} DE {steps.length}</span>
+        </div>
         <h3>{title}</h3>
         <p className="gpa-routine-sub">{text}</p>
-        <p aria-label={`Paso ${i + 1} de ${steps.length}`} style={{ letterSpacing: 6 }}>{steps.map((s, j) => <span key={s.id} style={{ opacity: j === i ? 1 : 0.25 }}>•</span>)}</p>
+        <div className="gpa-tutorial-progress" aria-hidden="true">
+          {steps.map((step, j) => <span key={step.id} className={j === i ? 'active' : ''} />)}
+        </div>
         <button className="gpa-btn gpa-btn-primary" style={{ width: '100%' }} onClick={() => last ? onClose() : setI(i + 1)}>{last ? 'Entendido' : 'Siguiente'}</button>
         {!last && <button className="gpa-link-btn faint" style={{ margin: '8px auto 0' }} onClick={onClose}>Omitir</button>}
       </div>

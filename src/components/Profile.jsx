@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { ask } from '../utils/ask';
 import Preferences from './Preferences';
-import { UserCircle, LogOut, Download, Upload, ShieldAlert, HelpCircle, ChevronRight } from 'lucide-react';
+import { UserCircle, LogOut, Download, Upload, ShieldAlert, HelpCircle, ChevronRight, Sun, Moon } from 'lucide-react';
 import { buildBackup, downloadBackup, parseAndValidateBackup, readFileAsText } from '../utils/backup';
 import { SERVER } from '../utils/api';
 import PrivacyNotice from './PrivacyNotice';
 import { deleteOwnAccount } from '../utils/auth';
+import { nextTheme, THEME_LABELS, THEMES } from '../utils/theme';
 
 export default function Profile({ account, exercises, routines, sessions, settings, onUpdateSettings, onImport, onLogout, onOpenHelp }) {
   const fileRef = useRef(null);
@@ -39,6 +40,10 @@ export default function Profile({ account, exercises, routines, sessions, settin
     <div className="gpa-page">
       <header className="gpa-header">
         <div className="gpa-brand"><UserCircle size={22} /><span>PERFIL</span></div>
+        <button className="gpa-btn gpa-btn-ghost gpa-theme-button" aria-label={`Cambiar tema. Actual: ${THEME_LABELS[settings.theme] || 'Oscuro'}`} onClick={() => onUpdateSettings({ ...settings, theme: nextTheme(THEMES.includes(settings.theme) ? settings.theme : 'oscuro') })}>
+          {settings.theme === 'claro' ? <Moon size={17} /> : <Sun size={17} />}
+          <span>Tema: {THEME_LABELS[settings.theme] || 'Oscuro'}</span>
+        </button>
       </header>
 
       <div style={{ padding: '16px' }}>
@@ -61,7 +66,7 @@ export default function Profile({ account, exercises, routines, sessions, settin
           </div>
           <div className="gpa-routine-info" style={{ cursor: 'pointer', textAlign: 'left' }}>
             <div className="gpa-routine-name">Guía rápida</div>
-            <div className="gpa-routine-sub">RPE/RIR, tipos de serie y cómo sacarle más provecho a la app</div>
+            <div className="gpa-routine-sub">Pasos breves para registrar series y entender tu progreso</div>
           </div>
           <ChevronRight size={18} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
         </button>
@@ -70,22 +75,28 @@ export default function Profile({ account, exercises, routines, sessions, settin
           <a className="gpa-btn gpa-btn-primary" style={{ display: 'flex', justifyContent: 'center', marginBottom: 20, textDecoration: 'none' }} href={account.role === 'admin' ? '/admin' : '/gym'}>Abrir panel de administración</a>
         )}
 
-        <Preferences settings={settings} onChange={onUpdateSettings} />
+        <details className="gpa-settings-group gpa-profile-preferences">
+          <summary>Preferencias de entrenamiento<span aria-hidden="true">⌄</span></summary>
+          <div className="gpa-settings-group-content">
+            <Preferences settings={settings} onChange={onUpdateSettings} />
+          </div>
+        </details>
 
-        <div className="gpa-section-head" style={{ padding: '0 0 8px' }}><h2>Copia de seguridad</h2></div>
-        <p style={{ color: 'var(--text-dim)', fontSize: 13, lineHeight: 1.5, marginTop: 0 }}>
-          {SERVER ? 'Tus datos se sincronizan con el servidor.' : 'Tus datos viven solo en este navegador.'} Antes de una actualización grande de la app,
-          descarga tu historial — si algo sale mal, podrás recuperarlo importando el mismo archivo.
-        </p>
-
-        <button className="gpa-btn gpa-btn-primary" style={{ width: '100%', marginBottom: 10 }} onClick={handleExport}>
-          <Download size={18} /> Descargar mi historial (.json)
-        </button>
-
-        <button className="gpa-btn gpa-btn-ghost" style={{ width: '100%' }} onClick={() => fileRef.current?.click()}>
-          <Upload size={18} /> Importar backup
-        </button>
-        <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={handleFileChosen} />
+        <details className="gpa-settings-group gpa-profile-preferences">
+          <summary>Copia de seguridad<span aria-hidden="true">⌄</span></summary>
+          <div className="gpa-settings-group-content">
+            <p style={{ color: 'var(--text-dim)', fontSize: 13, lineHeight: 1.5, marginTop: 0 }}>
+              {SERVER ? 'Tus datos se sincronizan con el servidor.' : 'Tus datos viven solo en este navegador.'} Puedes descargar el historial y restaurarlo desde un archivo.
+            </p>
+            <button className="gpa-btn gpa-btn-primary" style={{ width: '100%', marginBottom: 10 }} onClick={handleExport}>
+              <Download size={18} /> Descargar mi historial (.json)
+            </button>
+            <button className="gpa-btn gpa-btn-ghost" style={{ width: '100%' }} onClick={() => fileRef.current?.click()}>
+              <Upload size={18} /> Importar backup
+            </button>
+            <input ref={fileRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={handleFileChosen} />
+          </div>
+        </details>
 
         {status && (
           <div style={{

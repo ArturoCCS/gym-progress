@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { NotebookPen, CirclePlay, Dumbbell } from 'lucide-react';
 import { Steps } from './Modals';
 
-// Video de técnica: public/tutorials/<id del ejercicio>.mp4
 export default function ExerciseExtras({ entry, settings, onUpdateSettings }) {
   const id = entry.exerciseId;
   const saved = settings.exerciseNotes?.[id] || '';
@@ -16,7 +15,7 @@ export default function ExerciseExtras({ entry, settings, onUpdateSettings }) {
     <div style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', gap: 14 }}>
         <button className="gpa-link-btn" onClick={() => setDraft(saved)}><NotebookPen size={15} /> {saved ? 'Editar nota' : 'Nota de ajustes'}</button>
-        <button className="gpa-link-btn" onClick={() => setVideo(true)}><CirclePlay size={15} /> Ver técnica</button>
+        <button className="gpa-link-btn" onClick={() => setVideo(true)}><CirclePlay size={15} /> Guía del ejercicio</button>
       </div>
       {draft === null ? saved && <div className="gpa-routine-sub">{saved}</div> : (
         <>
@@ -24,7 +23,7 @@ export default function ExerciseExtras({ entry, settings, onUpdateSettings }) {
           <button className="gpa-btn gpa-btn-primary" onClick={save}>Guardar nota</button>
         </>
       )}
-      {video && <Steps steps={[{ id, Icon: Dumbbell, title: entry.exerciseName, text: 'Video sin audio. Si solo ves el icono, todavía no se ha subido.' }]} onClose={() => setVideo(false)} />}
+      {video && <Steps steps={[{ id, Icon: Dumbbell, title: entry.exerciseName, text: 'Todavía no hay una guía visual para este ejercicio. Usa el recorrido y la técnica que te indicó tu entrenador; puedes guardar aquí una nota con tus ajustes.' }]} onClose={() => setVideo(false)} />}
     </div>
   );
 }

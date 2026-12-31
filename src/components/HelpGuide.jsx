@@ -91,7 +91,7 @@ function FlowSection() {
         Al salir de un ejercicio con series hechas, te preguntamos cómo se sintió. Puedes omitirlo tocando "Omitir" si no quieres anotarlo.
       </Step>
       <Step n={5} title="Termina el entrenamiento">
-        Cuando acabes el último ejercicio, usa el botón "Terminar" (arriba a la derecha) para guardar la sesión en tu Historial.
+        Usa "Terminar" cuando quieras cerrar la sesión. Te avisaremos si quedan series sin marcar; solo las series completadas se guardan en el Historial.
       </Step>
     </div>
   );

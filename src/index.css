@@ -509,6 +509,48 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .gpa-workout-scroll { width: 100%; }
 .gpa-exercise-workspace { width: min(100%, 930px); margin: 0 auto; }
 
+.gpa-settings-group {
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-bg);
+  overflow: hidden;
+}
+.gpa-settings-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.gpa-settings-group > summary::-webkit-details-marker { display: none; }
+.gpa-settings-group > summary span { color: var(--text-dim); font-size: 18px; transition: transform .15s ease; }
+.gpa-settings-group[open] > summary span { transform: rotate(180deg); }
+.gpa-settings-group-content { padding: 0 12px 12px; }
+.gpa-profile-preferences { margin-bottom: 12px; }
+.gpa-theme-button { min-height: 38px; padding: 8px 10px; font-size: 12px; }
+.gpa-tutorial-visual {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 4px 0 18px;
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--accent-blue) 25%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent-blue) 8%, var(--card-bg));
+  color: var(--accent-blue);
+}
+.gpa-tutorial-visual span { font-size: 10px; font-weight: 800; letter-spacing: 1.1px; }
+.gpa-tutorial-progress { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
+.gpa-tutorial-progress span { width: 7px; height: 7px; border-radius: 99px; background: var(--border); }
+.gpa-tutorial-progress span.active { width: 20px; background: var(--accent-blue); }
+
 @media (min-width: 1281px) {
   .gpa { margin: 0 auto; border-inline: 1px solid var(--border); }
 }

@@ -4,8 +4,8 @@ import { Steps } from './Modals';
 
 const TUTORIALS = {
   registrar: [
-    { id: 'registrar', Icon: Dumbbell, title: 'Ajusta peso y reps', text: 'Vienen con lo de tu última vez.' },
-    { id: 'marcar', Icon: Check, title: 'Marca lo que hiciste', text: 'Solo se guarda lo marcado.' },
+    { id: 'registrar', Icon: Dumbbell, title: 'Ajusta peso y repeticiones', text: 'La app propone lo que hiciste la última vez. Puedes cambiarlo antes de empezar la serie.' },
+    { id: 'marcar', Icon: Check, title: 'Marca la serie al terminar', text: 'Toca el recuadro de verificación cuando acabes. Solo las series marcadas se guardan en tu historial.' },
   ],
   progreso: [
     { id: 'progreso', Icon: TrendingUp, title: 'El color lo resume', text: 'Verde subes, amarillo sigues igual, rojo bajas.' },

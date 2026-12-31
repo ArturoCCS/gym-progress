@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
+import { saveKey, userKey } from '../utils/helpers';
+import { applyTheme, nextTheme, THEME_LABELS, THEMES } from '../utils/theme';
 import { KINDS } from '../utils/plans';
 import { MUSCLE_GROUPS } from '../utils/helpers';
 import PlanEditor from './PlanEditor';
 import { LayoutDashboard, Building2, Layers, Dumbbell, Users, Settings, ArrowLeft, Sun, Moon } from 'lucide-react';
 import AdminStats from './AdminStats';
 import './panel.css';
+
+const DEFAULT_SETTINGS = { theme: 'oscuro' };
+function readSettings(accountId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(userKey(accountId, 'settings')) || '{}');
+    const oldPanelTheme = localStorage.getItem('sobrecarga:panel_theme');
+    return { ...DEFAULT_SETTINGS, ...saved, theme: saved.theme || (oldPanelTheme === 'light' ? 'claro' : 'oscuro') };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
 
 const ICONS = { Resumen: LayoutDashboard, Gyms: Building2, Planes: Layers, Ejercicios: Dumbbell, Usuarios: Users, Personas: Users, Ajustes: Settings };
 const GROUPS = { Resumen: 'Principal', Gyms: 'Gestión', Planes: 'Gestión', Ejercicios: 'Catálogo', Usuarios: 'Accesos', Personas: 'Gestión', Ajustes: 'Sistema' };
@@ -64,9 +77,23 @@ export default function Panel({ account }) {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('sobrecarga:panel_theme') || 'light');
-  const flip = () => { const t = theme === 'light' ? 'dark' : 'light'; localStorage.setItem('sobrecarga:panel_theme', t); setTheme(t); };
+  const [appSettings, setAppSettings] = useState(() => readSettings(account.id));
+  const settingsKey = userKey(account.id, 'settings');
+  const theme = THEMES.includes(appSettings.theme) ? appSettings.theme : 'oscuro';
+  const changeTheme = () => {
+    const nextSettings = { ...appSettings, theme: nextTheme(theme) };
+    setAppSettings(nextSettings);
+    void saveKey(settingsKey, nextSettings);
+  };
 
+  useLayoutEffect(() => { applyTheme(theme); }, [theme]);
+  useEffect(() => {
+    let current = true;
+    api('data').then(({ data }) => {
+      if (current && data?.settings) setAppSettings(previous => ({ ...previous, ...data.settings }));
+    }).catch(e => { if (current) setError(e.message); });
+    return () => { current = false; };
+  }, [account.id]);
   const fetchWorkspace = useCallback(async () => {
     const next = await api('org');
     const workspace = await api('org/g/' + (next.me.admin ? selected : next.gyms[0]?.id));
@@ -154,9 +181,9 @@ export default function Panel({ account }) {
           })}
         </div>
         <div className="pn-sidebar-footer">
-          <button className="pn-theme-toggle" aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'} onClick={flip}>
-            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
-            <span>{theme === 'light' ? 'Modo oscuro' : 'Modo claro'}</span>
+          <button className="pn-theme-toggle" aria-label={`Cambiar tema. Actual: ${THEME_LABELS[theme]}`} onClick={changeTheme}>
+            {theme === 'claro' ? <Moon size={17} /> : <Sun size={17} />}
+            <span>Tema: {THEME_LABELS[theme]}</span>
           </button>
           <a className="pn-return-link" href="/" aria-label="Volver a la app"><ArrowLeft size={17} /><span>Volver a la app</span></a>
         </div>

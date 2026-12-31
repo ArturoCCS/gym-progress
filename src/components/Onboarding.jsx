@@ -36,7 +36,7 @@ const EXTRAS = [
 const ALL = [...QUESTIONS, ...EXTRAS];
 const TOUR = [
   { id: 'inicio', Icon: House, title: 'Inicio', text: 'Tu semana y la rutina que toca.' },
-  { id: 'registrar', Icon: Check, title: 'Entrenar', text: 'Ajusta, marca y el descanso arranca solo.' },
+  { id: 'registrar', Icon: Check, title: 'Entrenar', text: 'Revisa peso y repeticiones, marca cada serie al terminar y el descanso empezará automáticamente.' },
   { id: 'progreso', Icon: TrendingUp, title: 'Progreso', text: 'Un color por ejercicio te dice cómo vas.' },
   { id: 'ajustes', Icon: Settings, title: 'Perfil', text: 'Ahí cambias todo esto cuando quieras.' },
 ];

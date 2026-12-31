@@ -37,6 +37,7 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
 
   const unit = settings.weightUnit;
   const askedFeelingFor = useRef(new Set());
+  const finishLock = useRef(false);
 
   useEffect(() => {
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - workout.startedAt) / 1000)), 1000);
@@ -148,22 +149,40 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
   /** Igual que requestNavigate, pero para cuando el botón de CTA del último
    * ejercicio lleva directo a terminar el entrenamiento en vez de a otro
    * ejercicio — también merece la oportunidad de anotar cómo se sintió. */
-  function requestFinish() {
-    const entry = workout.exercises[focusedIndex];
-    if (entry && hasWorkingSet(entry) && !entry.feeling && !askedFeelingFor.current.has(entry.entryId)) {
-      setPendingNav({ targetIndex: null, entryId: entry.entryId, exerciseName: entry.exerciseName, finish: true });
-      return;
+  async function requestFinish() {
+    if (finishLock.current || pendingNav) return;
+    finishLock.current = true;
+    try {
+      const completedCount = workout.exercises.reduce((count, exercise) => count + exercise.sets.filter(set => set.completed && set.type !== 'warmup').length, 0);
+      const pendingCount = workout.exercises.reduce((count, exercise) => count + exercise.sets.filter(set => !set.completed && set.type !== 'warmup').length, 0);
+      if (!completedCount) {
+        if (await ask({ title: 'No hay series registradas', text: 'Si terminas ahora, este entrenamiento no se guardará en tu historial.', no: 'Seguir entrenando', yes: 'Descartar entrenamiento' })) onDiscard();
+        return;
+      }
+      if (pendingCount && !await ask({ title: '¿Terminar ahora?', text: `Quedan ${pendingCount} serie${pendingCount === 1 ? '' : 's'} sin marcar. Solo se guardarán las series que ya marcaste.`, no: 'Seguir entrenando', yes: 'Terminar y guardar' })) return;
+
+      const entry = workout.exercises[focusedIndex];
+      if (entry && hasWorkingSet(entry) && !entry.feeling && !askedFeelingFor.current.has(entry.entryId)) {
+        setPendingNav({ targetIndex: null, entryId: entry.entryId, exerciseName: entry.exerciseName, finish: true });
+        return;
+      }
+      await onFinish(workout);
+    } finally {
+      finishLock.current = false;
     }
-    onFinish();
   }
 
   function resolveFeeling(feelingId) {
     if (!pendingNav) return;
-    updateEntry(focusedIndex, e => ({ ...e, feeling: feelingId }));
+    const updatedWorkout = {
+      ...workout,
+      exercises: workout.exercises.map((e, i) => i === focusedIndex ? { ...e, feeling: feelingId } : e),
+    };
+    onUpdate(updatedWorkout);
     askedFeelingFor.current.add(pendingNav.entryId);
     const { targetIndex, finish } = pendingNav;
     setPendingNav(null);
-    if (finish) onFinish();
+    if (finish) onFinish(updatedWorkout);
     else if (targetIndex >= 0 && targetIndex < total) setFocusedIndex(targetIndex);
   }
   function skipFeeling() {
@@ -171,7 +190,7 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
     askedFeelingFor.current.add(pendingNav.entryId);
     const { targetIndex, finish } = pendingNav;
     setPendingNav(null);
-    if (finish) onFinish();
+    if (finish) onFinish(workout);
     else if (targetIndex >= 0 && targetIndex < total) setFocusedIndex(targetIndex);
   }
 
@@ -261,7 +280,7 @@ export default function ActiveWorkout({ workout, exercises, exerciseById, progre
             <Timer size={14} /> {fmtClock(elapsed)}
           </div>
         </div>
-        <button className={`gpa-btn gpa-btn-primary ${allCompleted ? '' : 'gpa-btn-ghost'}`} style={{ padding: '8px 16px' }} onClick={onFinish}>
+        <button className={`gpa-btn gpa-btn-primary ${allCompleted ? '' : 'gpa-btn-ghost'}`} style={{ padding: '8px 16px' }} onClick={requestFinish} disabled={!!pendingNav}>
           Terminar
         </button>
       </header>
